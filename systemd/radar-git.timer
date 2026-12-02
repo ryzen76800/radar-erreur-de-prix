@@ -1,0 +1,10 @@
+[Unit]
+Description=Radar - sauvegarde GitHub toutes les 8 heures
+
+[Timer]
+OnCalendar=*-*-* 00,08,16:20:00
+Persistent=true
+Unit=radar-git.service
+
+[Install]
+WantedBy=timers.target

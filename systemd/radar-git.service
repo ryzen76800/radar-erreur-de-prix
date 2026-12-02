@@ -1,0 +1,13 @@
+[Unit]
+Description=Radar - sauvegarde automatique du projet sur GitHub
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+Group=ubuntu
+Environment=HOME=/home/ubuntu
+WorkingDirectory=/home/ubuntu/radar-erreur-de-prix
+ExecStart=/home/ubuntu/radar-erreur-de-prix/sauvegarde_git.sh
+TimeoutStartSec=300
