@@ -20,9 +20,9 @@ from urllib.robotparser import RobotFileParser
 import xml.etree.ElementTree as ET
 from zoneinfo import ZoneInfo
 
-# Flux des nouveautes en premier : une erreur de prix y apparait avant d'etre populaire.
-FEEDS = ['https://www.dealabs.com/rss/new.xml', 'https://www.dealabs.com/rss/hot.xml',
-         'https://www.mydealz.de/rss/hot']
+# Nouveautes et informatique en premier : une erreur de prix y apparait avant d'etre populaire.
+FEEDS = ['https://www.dealabs.com/rss/groupe/informatique', 'https://www.dealabs.com/rss/tous',
+         'https://www.dealabs.com/rss/hot.xml', 'https://www.mydealz.de/rss/hot']
 SITES = {'dealabs.com': ('Dealabs · France', '/bons-plans/'),
          'mydealz.de': ('Mydealz · Allemagne', '/deals/')}
 DETAIL_LIMIT_PER_SOURCE = 8
@@ -529,7 +529,7 @@ def run(dry_run=False, status=False, state_path=Path('data/state.json')):
                 f"Offres avec prix et réduction interprétables : {analyzable}. "
                 f"Offres au seuil : {len(deals)}.\n"
                 f"Fiches consultées : {detail_count}/{DETAIL_LIMIT_PER_SOURCE * len(FEEDS)} maximum ; références trouvées : {stats['references_fiches']}.\n"
-                'Sources : Dealabs (France), Mydealz (Allemagne) ; informatique et smartphones.\n')
+                'Sources : Dealabs (informatique, nouveautes, hot), Mydealz (hot).\n')
     if no_prices:
         summary += 'Le lecteur ne trouve pas les données nécessaires au filtre −50 % dans les offres ciblées.\n'
     if errors:
