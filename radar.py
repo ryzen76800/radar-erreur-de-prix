@@ -226,17 +226,33 @@ _robots = {}
 
 
 def robots_ok(url):
-    """Respecte robots.txt ; en cas de doute (fichier illisible), on s'abstient."""
+    """Respecte robots.txt selon la RFC 9309 :
+    - 2xx : on applique les regles du fichier ;
+    - 4xx : fichier indisponible, l'acces est permis ;
+    - 5xx ou reseau en panne : on s'abstient."""
     base = '{0.scheme}://{0.netloc}'.format(urlsplit(url))
     if base not in _robots:
-        rp = RobotFileParser(base + '/robots.txt')
+        rp = RobotFileParser()
+        req = Request(base + '/robots.txt', headers={'User-Agent': 'RadarPrix/1.0 (personal RSS reader)'})
         try:
-            rp.read()
+            with urlopen(req, timeout=15) as r:
+                code = r.status
+                rp.parse(r.read(500_000).decode('utf-8', errors='replace').splitlines())
+        except HTTPError as e:
+            code = e.code
+            if 400 <= e.code < 500:
+                rp.allow_all = True
+            else:
+                rp = None
         except (URLError, TimeoutError, OSError, ValueError):
-            rp = None
+            code, rp = 'reseau', None
+        print('ROBOTS ' + json.dumps({'site': base, 'code': code, 'lisible': rp is not None}))
         _robots[base] = rp
     rp = _robots[base]
-    return rp is not None and rp.can_fetch('RadarPrix', url)
+    ok = rp is not None and rp.can_fetch('RadarPrix', url)
+    if not ok:
+        print('ROBOTS_REFUS ' + json.dumps({'url': url}))
+    return ok
 
 
 def enrich_item(item, capture=False):
