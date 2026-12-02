@@ -58,8 +58,9 @@ CIBLES_PRIX = {
     "gpu": [("RTX 5070 Ti", r"5070\s?Ti", 850), ("RX 9070 XT", r"9070\s?XT", 750)],
     "cpu": [("Ryzen 7 X3D", r"Ryzen 7 (7800X3D|9800X3D)", 330)],
     # Cartes meres : Wi-Fi 7 indique dans le titre d'abord, puis Wi-Fi sans precision.
-    "mb": [("B850 Wi-Fi 7", r"B850(?!M-X).*WI-?FI\s?7|B850(?!M-X).*\bBE\d", 200),
-           ("B850 Wi-Fi", r"B850(?!M-X).*WI-?FI", 170)],
+    # Prix normaux constates (dec. 2026) : 140-180 EUR -> cibles = vraies promos.
+    "mb": [("B850 Wi-Fi 7", r"B850(?!M-X).*WI-?FI\s?7|B850(?!M-X).*\bBE\d", 160),
+           ("B850 Wi-Fi", r"B850(?!M-X).*WI-?FI", 120)],
 }
 
 
@@ -280,6 +281,19 @@ def texte_alerte(a):
     return "\n".join(lignes)
 
 
+def texte_groupe(libelle, groupe):
+    """Un message pour toutes les offres d'un meme type de cible (3 moins cheres affichees)."""
+    detail = groupe[0]["detail"]
+    lignes = [f"🎯 **PRIX CIBLE ATTEINT : {libelle}** — {len(groupe)} offre(s) ({detail})"]
+    for a in groupe[:3]:
+        p = a["produit"]
+        lignes.append(f"• **{eur(p['prix'])}** — {a['site']} — {p['titre'][:90]}\n  {p['url']}")
+    if len(groupe) > 3:
+        lignes.append(f"… et {len(groupe) - 3} autre(s) offre(s).")
+    lignes.append("_Verifie le prix, le vendeur et le stock sur la fiche avant d'acheter._")
+    return "\n".join(lignes)
+
+
 # ---------- Programme ----------
 
 def main():
@@ -349,8 +363,18 @@ def main():
         if prec and maintenant - prec["ts"] < 7 * 86400 and a["produit"]["prix"] > prec["prix"] * 0.97:
             continue
         a_envoyer.append(a)
-    a_envoyer = a_envoyer[:MAX_ALERTES]
-    messages = [texte_alerte(a) for a in a_envoyer] + messages
+
+    # Baisses : un message par produit (rares). Cibles : un seul message par type,
+    # avec les 3 offres les moins cheres, pour ne pas inonder Discord.
+    envois = [([a], texte_alerte(a)) for a in a_envoyer if a["type"] == "BAISSE"][:MAX_ALERTES]
+    groupes = {}
+    for a in a_envoyer:
+        if a["type"] == "CIBLE":
+            groupes.setdefault(a["libelle"], []).append(a)
+    for libelle, groupe in groupes.items():
+        groupe.sort(key=lambda a: a["produit"]["prix"])
+        envois.append((groupe, texte_groupe(libelle, groupe)))
+    messages = [m for _, m in envois] + messages
 
     if args.dry_run:
         print("\n=== SIMULATION : rien n'est enregistre ni envoye ===")
@@ -361,11 +385,12 @@ def main():
         return 0
 
     url = webhook() if messages else None
-    for a in a_envoyer:
-        envoyer(texte_alerte(a), url)
-        vus[a["site"] + "|" + a["produit"]["ref"]] = {"prix": a["produit"]["prix"], "ts": maintenant}
+    for groupe, m in envois:
+        envoyer(m, url)
+        for a in groupe:
+            vus[a["site"] + "|" + a["produit"]["ref"]] = {"prix": a["produit"]["prix"], "ts": maintenant}
         time.sleep(1)
-    for m in messages[len(a_envoyer):]:
+    for m in messages[len(envois):]:
         envoyer(m, url)
     tmp = STATE.with_suffix(".tmp")
     tmp.write_text(json.dumps(etat, indent=1))
