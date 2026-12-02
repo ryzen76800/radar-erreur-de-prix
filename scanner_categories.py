@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Scanner de pages categorie (RAM DDR5) -> historique SQLite -> alertes Discord.
+"""Scanner de pages categorie (RAM, cartes graphiques, processeurs) -> historique SQLite -> Discord.
 
 Independant de PriceBuddy. Une page categorie = des dizaines de produits en 1 requete.
 - Respecte robots.txt, pause entre les requetes.
 - Alerte "BAISSE" si prix <= mediane 30 j (hors 24 h) x (1 - SEUIL), >= 3 jours d'historique.
-- Alerte "CIBLE" pour la RAM de bureau DDR5 >= 32 Go sous PRIX_GO_MAX euros par Go.
+- Alerte "CIBLE" par famille : RAM DDR5 >= 32 Go sous PRIX_GO_MAX EUR/Go,
+  cartes graphiques et processeurs sous leur prix cible (CIBLES_PRIX).
 - Ignore les ruptures. Pas de doublon (re-alerte si -3 % de plus ou apres 7 jours).
 - Alerte si un site ne renvoie plus aucun produit (lecteur casse ou blocage).
 
@@ -27,14 +28,30 @@ PRIX_GO_MAX = 6.25        # 200 EUR pour 32 Go
 MIN_JOURS = 3
 MAX_ALERTES = 10
 
+TA = "https://www.topachat.com/pages/produits_cat_est_micro_puis_rubrique_est_{}_puis_ordre_est_P_puis_sens_est_ASC_puis_mc_est_{}.html"
+LD = "https://www.ldlc.com/informatique/pieces-informatique/"
 SOURCES = [
-    {"site": "Top Achat", "lecteur": "topachat", "base": "https://www.topachat.com",
-     "url": "https://www.topachat.com/pages/produits_cat_est_micro_puis_rubrique_est_wme_ddr5_puis_ordre_est_P_puis_sens_est_ASC_puis_mc_est_ram%20ddr5.html"},
-    {"site": "LDLC", "lecteur": "ldlc", "base": "https://www.ldlc.com",
-     "url": "https://www.ldlc.com/informatique/pieces-informatique/memoire-pc/c4703/+fv133-20073.html"},
-    {"site": "Materiel.net", "lecteur": "materiel", "base": "https://www.materiel.net",
+    {"site": "Top Achat", "lecteur": "topachat", "base": "https://www.topachat.com", "famille": "ram",
+     "url": TA.format("wme_ddr5", "ram%20ddr5")},
+    {"site": "LDLC", "lecteur": "ldlc", "base": "https://www.ldlc.com", "famille": "ram",
+     "url": LD + "memoire-pc/c4703/+fv133-20073.html"},
+    {"site": "Materiel.net", "lecteur": "materiel", "base": "https://www.materiel.net", "famille": "ram",
      "url": "https://www.materiel.net/memoire/l442/+fv133-20073/?sort=1"},
+    {"site": "Top Achat", "lecteur": "topachat", "base": "https://www.topachat.com", "famille": "gpu",
+     "url": TA.format("wgfx_pcie", "rtx%205070%20ti")},
+    {"site": "Top Achat", "lecteur": "topachat", "base": "https://www.topachat.com", "famille": "gpu",
+     "url": TA.format("wgfx_pcie", "rx%209070%20xt")},
+    {"site": "LDLC", "lecteur": "ldlc", "base": "https://www.ldlc.com", "famille": "gpu",
+     "url": LD + "carte-graphique-interne/c4684/"},
+    {"site": "LDLC", "lecteur": "ldlc", "base": "https://www.ldlc.com", "famille": "cpu",
+     "url": LD + "processeur/c4300/"},
 ]
+
+# Prix cibles (EUR) : (nom, motif dans le titre, prix maximum).
+CIBLES_PRIX = {
+    "gpu": [("RTX 5070 Ti", r"5070\s?Ti", 850), ("RX 9070 XT", r"9070\s?XT", 750)],
+    "cpu": [("Ryzen 7 X3D", r"Ryzen 7 (7800X3D|9800X3D)", 330)],
+}
 
 
 # ---------- Lecteurs par site ----------
@@ -135,6 +152,27 @@ def ram_bureau_32(p):
     return capa is not None and capa >= 32
 
 
+def correspond(famille, p):
+    """Le produit fait-il partie de ce qu'on cherche dans cette famille ?"""
+    if famille == "ram":
+        return ram_bureau_32(p)
+    return any(re.search(m, p["titre"], re.I) for _, m, _ in CIBLES_PRIX.get(famille, []))
+
+
+def cible_atteinte(famille, p):
+    """Renvoie (libelle, detail) si le prix cible est atteint, sinon None."""
+    if famille == "ram":
+        if ram_bureau_32(p):
+            prix_go = p["prix"] / capacite_go(p["titre"])
+            if prix_go <= PRIX_GO_MAX:
+                return "RAM DDR5", f"{eur(prix_go)}/Go, cible ≤ {eur(PRIX_GO_MAX)}/Go"
+        return None
+    for nom, motif, maxi in CIBLES_PRIX.get(famille, []):
+        if re.search(motif, p["titre"], re.I) and p["prix"] <= maxi:
+            return nom, f"cible ≤ {eur(maxi)}"
+    return None
+
+
 def en_stock(p):
     """En stock et vendu par le marchand lui-meme (pas de vendeur tiers)."""
     return p["dispo"] not in ("out-of-stock", "outofstock", "unavailable", "OutOfStock", "SoldOut") \
@@ -225,7 +263,7 @@ def texte_alerte(a):
     if a["type"] == "BAISSE":
         entete = f"🚨 **BAISSE DE {a['baisse']:.0f} %** — {a['site']} — erreur de prix possible"
     else:
-        entete = f"🎯 **RAM SOUS LA CIBLE** — {a['site']} ({eur(a['prix_go'])}/Go, cible ≤ {eur(PRIX_GO_MAX)}/Go)"
+        entete = f"🎯 **PRIX CIBLE ATTEINT : {a['libelle']}** — {a['site']} ({a['detail']})"
     lignes = [entete, f"**{p['titre'][:200]}**", f"Prix : **{eur(p['prix'])}**"]
     if a.get("ref"):
         lignes.append(f"Reference (mediane 30 j) : {eur(a['ref'])} (−{(1 - p['prix'] / a['ref']) * 100:.0f} %)")
@@ -260,13 +298,14 @@ def main():
             produits = []
             print(f"{src['site']} : echec de lecture ({type(e).__name__})")
         produits = list({p["ref"]: p for p in produits}.values())
-        ram = [p for p in produits if ram_bureau_32(p)]
-        print(f"{src['site']} : {len(produits)} produits lus, dont {len(ram)} kits DDR5 de bureau >= 32 Go")
+        fam = src["famille"]
+        ram = [p for p in produits if correspond(fam, p)]
+        print(f"{src['site']} [{fam}] : {len(produits)} produits lus, dont {len(ram)} correspondant a la recherche")
 
         if not produits:
-            cle = "panne_" + src["lecteur"]
+            cle = "panne_" + src["lecteur"] + "_" + fam
             if maintenant - etat.get(cle, 0) > 12 * 3600:
-                messages.append(f"⚠️ **Scanner** : aucun produit lu sur {src['site']} (page modifiee ou blocage).")
+                messages.append(f"⚠️ **Scanner** : aucun produit lu sur {src['site']} [{fam}] (page modifiee ou blocage).")
                 etat[cle] = maintenant
             continue
 
@@ -282,15 +321,15 @@ def main():
             if ref and p["prix"] <= ref * (1 - SEUIL):
                 alertes.append({"type": "BAISSE", "site": src["site"], "produit": p, "ref": ref,
                                 "baisse": (1 - p["prix"] / ref) * 100})
-            elif ram_bureau_32(p):
-                capa = capacite_go(p["titre"])
-                if p["prix"] / capa <= PRIX_GO_MAX:
+            else:
+                c = cible_atteinte(fam, p)
+                if c:
                     alertes.append({"type": "CIBLE", "site": src["site"], "produit": p, "ref": ref,
-                                    "prix_go": p["prix"] / capa})
+                                    "libelle": c[0], "detail": c[1]})
         if args.dry_run:
-            print("  Les 5 kits >= 32 Go les moins chers (en stock) :")
-            for p in sorted((p for p in ram if en_stock(p)), key=lambda p: p["prix"])[:5]:
-                print(f"   {p['prix']:>8.2f} EUR  {p['prix'] / capacite_go(p['titre']):5.2f} EUR/Go  {p['titre'][:75]}")
+            print("  Les 3 moins chers correspondants (en stock) :")
+            for p in sorted((p for p in ram if en_stock(p)), key=lambda p: p["prix"])[:3]:
+                print(f"   {p['prix']:>8.2f} EUR  {p['titre'][:80]}")
     con.commit()
 
     vus = etat.setdefault("alertes", {})
