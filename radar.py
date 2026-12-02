@@ -16,13 +16,17 @@ import unicodedata
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler, urlopen
+from urllib.robotparser import RobotFileParser
 import xml.etree.ElementTree as ET
+from zoneinfo import ZoneInfo
 
-FEEDS = ['https://www.dealabs.com/rss/hot.xml', 'https://www.mydealz.de/rss/hot']
+# Flux des nouveautes en premier : une erreur de prix y apparait avant d'etre populaire.
+FEEDS = ['https://www.dealabs.com/rss/new.xml', 'https://www.dealabs.com/rss/hot.xml',
+         'https://www.mydealz.de/rss/hot']
 SITES = {'dealabs.com': ('Dealabs · France', '/bons-plans/'),
          'mydealz.de': ('Mydealz · Allemagne', '/deals/')}
 DETAIL_LIMIT_PER_SOURCE = 8
-MIN_DISCOUNT = Decimal('60')
+MIN_DISCOUNT = Decimal('50')
 MIN_PRICE = Decimal('20')
 MAX_AGE_HOURS = 6
 MAX_ALERTS = 5
@@ -45,6 +49,17 @@ EXCLUDE = ['reconditionne', 'occasion', 'abonnement', 'forfait', 'reprise',
            'b-ware', 'vertrag', 'abo', 'trade-in', 'cashback', 'neukunden',
            'lokal', 'abgelaufen', 'handyhulle', 'schutzfolie', 'ersatzdisplay',
            'chocolat', 'schokolade']
+CIBLES = [
+    ('RTX 5070 Ti', r'rtx\s?5070\s?ti', Decimal('850')),
+    ('RX 9070 XT', r'9070\s?xt', Decimal('750')),
+    ('Ryzen 7 7800X3D / 9800X3D', r'(7800|9800)\s?x3d', Decimal('330')),
+    ('Carte mere B850', r'\bb850', Decimal('160')),
+    ('RAM DDR5 32 Go', r'ddr5.*\b(32|2\s?x\s?16)\s?(go|gb)\b|\b(32|2\s?x\s?16)\s?(go|gb)\b.*ddr5', Decimal('200')),
+]
+# Un PC complet ou un portable contenant le composant n'est pas le composant seul.
+CIBLES_EXCLURE = (r'pc portable|laptop|notebook|pc gamer|pc gaming|pc fixe|ordinateur|unite centrale|'
+                  r'config|mini pc|barebone|so-?dimm|tour gaming|gaming pc')
+PARIS = ZoneInfo('Europe/Paris')
 NUMBER = r'\d+(?:[.\s\u00a0\u202f]\d{3})*(?:[.,]\d{1,2})?'
 EURO = r'\s*(?:€|eur\b|euros?\b)'
 
@@ -207,7 +222,26 @@ def extract_reference(page, url, expected_price):
     return (price, reference, (1 - price / reference) * 100), 'reference_fiche'
 
 
+_robots = {}
+
+
+def robots_ok(url):
+    """Respecte robots.txt ; en cas de doute (fichier illisible), on s'abstient."""
+    base = '{0.scheme}://{0.netloc}'.format(urlsplit(url))
+    if base not in _robots:
+        rp = RobotFileParser(base + '/robots.txt')
+        try:
+            rp.read()
+        except (URLError, TimeoutError, OSError, ValueError):
+            rp = None
+        _robots[base] = rp
+    rp = _robots[base]
+    return rp is not None and rp.can_fetch('RadarPrix', url)
+
+
 def enrich_item(item, capture=False):
+    if not robots_ok(item['link']):
+        return None, 'robots_txt'
     expected = feed_price(item['description'])
     if expected is None:
         return None, 'prix_flux_absent'
@@ -312,7 +346,41 @@ def send_discord(message, webhook):
             raise RuntimeError('Envoi Discord non confirmé ; réseau indisponible') from None
 
 
+def cible_deal(item, now):
+    """Composant du PC sous son prix cible, meme sans pourcentage de reduction affiche."""
+    title = plain(item['title'])
+    text = normalized(title + ' ' + plain(item['description']))
+    t = normalized(title)
+    if keyword(text, EXCLUDE) or re.search(CIBLES_EXCLURE, t):
+        return None
+    u = urlsplit(item['link'])
+    host = (u.hostname or '').removeprefix('www.')
+    if u.scheme != 'https' or host not in SITES or not u.path.startswith(SITES[host][1]):
+        return None
+    try:
+        date = parsedate_to_datetime(item['pubDate'])
+        if date.tzinfo is None or not -300 <= now - date.timestamp() <= MAX_AGE_HOURS * 3600:
+            return None
+    except (ValueError, TypeError, OverflowError):
+        return None
+    price = feed_price(item['description'])
+    if price is None or price < MIN_PRICE:
+        return None
+    for nom, motif, maxi in CIBLES:
+        if re.search(motif, t) and price <= maxi:
+            return {'title': title, 'url': 'https://www.' + host + u.path, 'price': price,
+                    'reference': None, 'discount': Decimal('0'), 'cible': nom, 'cible_max': maxi}
+    return None
+
+
 def alert_text(deal):
+    if deal.get('cible'):
+        host = (urlsplit(deal['url']).hostname or '').removeprefix('www.')
+        foreign = '\nOffre étrangère : livraison en France et frais à vérifier.' if host != 'dealabs.com' else ''
+        return (f"🎯 **Prix cible atteint : {deal['cible']}** (cible ≤ {deal['cible_max']:.0f} €)\n"
+                f"{deal['title'].replace('@', '＠')[:220]}\nSource : {SITES[host][0]}{foreign}\n"
+                f"**Prix annoncé : {deal['price']:.2f} €**\n{deal['url']}\n"
+                'Vérifie le vendeur, le stock et le modèle exact sur la fiche avant d’acheter.')
     ref = (f"{deal['reference']:.2f} € (annoncé par la source)"
            if deal['reference'] else 'non fourni ; pourcentage annoncé uniquement')
     title = deal['title'].replace('@', '＠')[:220]
@@ -377,6 +445,9 @@ def run(dry_run=False, status=False, state_path=Path('data/state.json')):
     for source in FEEDS:
         source_details = 0
         source_stats = Counter()
+        if not robots_ok(source):
+            errors.append(f'{source} : interdit ou illisible (robots.txt)')
+            continue
         try:
             req = Request(source, headers={'User-Agent': 'RadarPrix/1.0 (personal RSS reader)'})
             with urlopen(req, timeout=20) as r:
@@ -420,6 +491,12 @@ def run(dry_run=False, status=False, state_path=Path('data/state.json')):
                     sample = {k: v[:4000] for k, v in item.items()}
                     print('DIAGNOSTIC_OFFRE ' + json.dumps(sample, ensure_ascii=False))
                     diagnostic_count += 1
+                if not deal:
+                    cible = cible_deal(item, now)
+                    if cible:
+                        deal, reason = cible, 'cible'
+                        stats['cible'] += 1
+                        source_stats['cible'] += 1
                 if deal:
                     deals[deal['url']] = deal
             print('SOURCE ' + json.dumps({'source': source, 'offres': len(items), 'compteurs': dict(source_stats), 'fiches': source_details}, ensure_ascii=False))
@@ -438,13 +515,14 @@ def run(dry_run=False, status=False, state_path=Path('data/state.json')):
                 f"Fiches consultées : {detail_count}/{DETAIL_LIMIT_PER_SOURCE * len(FEEDS)} maximum ; références trouvées : {stats['references_fiches']}.\n"
                 'Sources : Dealabs (France), Mydealz (Allemagne) ; informatique et smartphones.\n')
     if no_prices:
-        summary += 'Le lecteur ne trouve pas les données nécessaires au filtre −60 % dans les offres ciblées.\n'
+        summary += 'Le lecteur ne trouve pas les données nécessaires au filtre −50 % dans les offres ciblées.\n'
     if errors:
         summary += 'Sources en erreur :\n' + '\n'.join(errors) + '\n'
     summary += 'Consulte Actions sur GitHub si le contrôle échoue. Aucun bénéfice garanti.'
     health = hashlib.sha256((str(unhealthy) + str(bool(errors))).encode()).hexdigest()
-    # Scheduled runs only send offer alerts; manual runs include diagnostics.
-    due = status
+    # Bilan sur demande (--status), ou une fois par jour apres 9 h (heure de Paris).
+    daily = now - state.get('last_report', now) > 23 * 3600 and datetime.now(PARIS).hour >= 9
+    due = status or daily
     if dry_run:
         print(summary)
         for deal in deals.values():
