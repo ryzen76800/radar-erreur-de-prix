@@ -1,0 +1,9 @@
+[Unit]
+Description=Radar - detecteur toutes les 10 minutes
+
+[Timer]
+OnCalendar=*:0/10
+Unit=radar-detecteur.service
+
+[Install]
+WantedBy=timers.target

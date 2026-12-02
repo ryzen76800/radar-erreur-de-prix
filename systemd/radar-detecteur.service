@@ -1,0 +1,9 @@
+[Unit]
+Description=Radar - detecteur de baisses de prix (Discord)
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/ubuntu/radar-erreur-de-prix
+ExecStart=/usr/bin/python3 /home/ubuntu/radar-erreur-de-prix/detecteur.py
+TimeoutStartSec=300

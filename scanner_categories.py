@@ -1,0 +1,334 @@
+#!/usr/bin/env python3
+"""Scanner de pages categorie (RAM DDR5) -> historique SQLite -> alertes Discord.
+
+Independant de PriceBuddy. Une page categorie = des dizaines de produits en 1 requete.
+- Respecte robots.txt, pause entre les requetes.
+- Alerte "BAISSE" si prix <= mediane 30 j (hors 24 h) x (1 - SEUIL), >= 3 jours d'historique.
+- Alerte "CIBLE" pour la RAM de bureau DDR5 >= 32 Go sous PRIX_GO_MAX euros par Go.
+- Ignore les ruptures. Pas de doublon (re-alerte si -3 % de plus ou apres 7 jours).
+- Alerte si un site ne renvoie plus aucun produit (lecteur casse ou blocage).
+
+Usage :
+  python3 scanner_categories.py --dry-run   # lit et affiche, n'enregistre et n'envoie rien
+  python3 scanner_categories.py             # enregistre l'historique et envoie les alertes
+"""
+import argparse, html, json, os, re, sqlite3, statistics, sys, time
+import urllib.error, urllib.request, urllib.robotparser
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+DB = ROOT / "data" / "scanner.db"
+STATE = ROOT / "data" / "scanner_state.json"
+WEBHOOK_FILE = ROOT / "discord"
+UA = "Mozilla/5.0 (compatible; RadarPrix/1.0; personal price monitoring)"
+PAUSE = 5                 # secondes entre deux requetes
+SEUIL = float(os.environ.get("SEUIL_BAISSE", "50")) / 100
+PRIX_GO_MAX = 6.25        # 200 EUR pour 32 Go
+MIN_JOURS = 3
+MAX_ALERTES = 10
+
+SOURCES = [
+    {"site": "Top Achat", "lecteur": "topachat", "base": "https://www.topachat.com",
+     "url": "https://www.topachat.com/pages/produits_cat_est_micro_puis_rubrique_est_wme_ddr5_puis_ordre_est_P_puis_sens_est_ASC_puis_mc_est_ram%20ddr5.html"},
+    {"site": "LDLC", "lecteur": "ldlc", "base": "https://www.ldlc.com",
+     "url": "https://www.ldlc.com/informatique/pieces-informatique/memoire-pc/c4703/+fv133-20073.html"},
+    {"site": "Materiel.net", "lecteur": "materiel", "base": "https://www.materiel.net",
+     "url": "https://www.materiel.net/memoire/l442/+fv133-20073/?sort=1"},
+]
+
+
+# ---------- Lecteurs par site ----------
+
+def lire_topachat(page, base):
+    produits = []
+    for bloc in page.split('class="product-list__product-wrapper')[1:]:
+        ref = re.search(r'id="(in\d+)"', bloc)
+        lien = re.search(r'href="(/pages/detail2_[^"]+\.html)"', bloc)
+        titre = re.search(r'aria-label="([^"]+)"', bloc)
+        prix = re.search(r'class="product__price[^"]*">\s*((?:[\d\s.,\u202f]|&nbsp;)+)\s*€', bloc)
+        if not (ref and lien and titre and prix):
+            continue
+        sous = re.search(r'class="product__sublabel[^"]*">([^<]+)<', bloc)
+        dispo = re.search(r'data-code="([^"]+)"', bloc)
+        produits.append({
+            "ref": ref.group(1), "url": base + lien.group(1),
+            "titre": html.unescape(titre.group(1)).strip(),
+            "detail": html.unescape(sous.group(1)).strip() if sous else "",
+            "prix": float(prix.group(1).replace("&nbsp;", "").replace("\u202f", "").replace(" ", "").replace(",", ".")),
+            "dispo": dispo.group(1) if dispo else "",
+        })
+    return produits
+
+
+def lire_ldlc(page, base):
+    """Liste structuree schema.org (ItemList) des pages categorie LDLC."""
+    produits = []
+    for bloc in re.findall(r'<script[^>]+application/ld\+json[^>]*>(.*?)</script>', page, re.S | re.I):
+        try:
+            d = json.loads(bloc.strip())
+        except ValueError:
+            continue
+        for o in (d if isinstance(d, list) else [d]):
+            if not (isinstance(o, dict) and o.get("@type") == "ItemList"):
+                continue
+            for el in o.get("itemListElement", []):
+                it = el.get("item", {}) if isinstance(el, dict) else {}
+                of = it.get("offers") or {}
+                of = of[0] if isinstance(of, list) and of else of
+                ref = re.search(r"(PB\d+)", str(it.get("url", "")))
+                if not (ref and it.get("name") and of.get("price")):
+                    continue
+                dispo = str(of.get("availability", "")).rsplit("/", 1)[-1]
+                produits.append({
+                    "ref": ref.group(1), "url": it["url"], "titre": html.unescape(it["name"]).strip(),
+                    "detail": "", "prix": float(str(of["price"]).replace(",", ".")),
+                    "dispo": {"InStock": "in-stock", "OutOfStock": "out-of-stock"}.get(dispo, dispo),
+                })
+    return produits
+
+
+def lire_materiel(page, base):
+    produits = []
+    morceaux = re.split(r'data-id="(AR\d+)"', page)
+    for ref_id, bloc in zip(morceaux[1::2], morceaux[2::2]):
+        ref = re.match(r"(AR\d+)", ref_id)
+        lien = re.search(r'href="(https://www\.materiel\.net/produit/\d+\.html)"', bloc)
+        titre = re.search(r'class="c-product__title[^"]*">([^<]+)<', bloc)
+        prix = None
+        for classe, euros, cents in re.findall(r'class="(o-product__price[^"]*)">\s*((?:[\d\s\u202f]|&nbsp;)+)€<sup>(\d{2})</sup>', bloc):
+            if "old" not in classe and "strike" not in classe:
+                prix = float(euros.replace("&nbsp;", "").replace("\u202f", "").replace(" ", "") + "." + cents)
+                break
+        if not (ref and lien and titre and prix):
+            continue
+        specs = re.search(r'class="product-specs">([^<]+)<', bloc)
+        texte = re.sub(r"<[^>]+>", " ", bloc).lower()
+        dispo = "out-of-stock" if re.search(r"rupture|indisponible|epuis|épuis", texte) else ""
+        produits.append({
+            "ref": ref.group(1), "url": lien.group(1), "titre": html.unescape(titre.group(1)).strip(),
+            "detail": html.unescape(specs.group(1)).strip() if specs else "", "prix": prix, "dispo": dispo,
+            "marketplace": 'data-is-marketplace="1"' in bloc[:400],
+        })
+    return produits
+
+
+LECTEURS = {"topachat": lire_topachat, "ldlc": lire_ldlc, "materiel": lire_materiel}
+
+
+# ---------- Analyse RAM ----------
+
+def capacite_go(texte):
+    """Capacite totale en Go : '2 x 16 Go' -> 32, '32 Go (2x16Go)' -> 32, '8 Go' -> 8."""
+    t = texte.lower().replace("gb", "go")
+    kit = re.search(r"(\d+)\s*x\s*(\d+)\s*go", t)
+    if kit:
+        return int(kit.group(1)) * int(kit.group(2))
+    simple = re.search(r"(\d+)\s*go", t)
+    return int(simple.group(1)) if simple else None
+
+
+def ram_bureau_32(p):
+    t = (p["titre"] + " " + p["detail"]).lower()
+    if "ddr5" not in t or re.search(r"so-?dimm|portable|laptop|notebook", t):
+        return False
+    capa = capacite_go(p["titre"])
+    return capa is not None and capa >= 32
+
+
+def en_stock(p):
+    """En stock et vendu par le marchand lui-meme (pas de vendeur tiers)."""
+    return p["dispo"] not in ("out-of-stock", "outofstock", "unavailable", "OutOfStock", "SoldOut") \
+        and not p.get("marketplace")
+
+
+# ---------- Reseau ----------
+
+_robots = {}
+
+
+def autorise(url, base):
+    if base not in _robots:
+        rp = urllib.robotparser.RobotFileParser(base + "/robots.txt")
+        try:
+            rp.read()
+        except Exception:
+            rp = None
+        _robots[base] = rp
+    rp = _robots[base]
+    return rp is not None and rp.can_fetch("RadarPrix", url)
+
+
+def telecharger(url):
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "fr-FR,fr;q=0.9"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return r.read(8_000_000).decode("utf-8", "replace")
+
+
+# ---------- Base SQLite ----------
+
+def ouvrir_db():
+    DB.parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(DB)
+    con.executescript("""
+        CREATE TABLE IF NOT EXISTS offres (site TEXT, ref TEXT, url TEXT, titre TEXT, detail TEXT,
+                                           PRIMARY KEY (site, ref));
+        CREATE TABLE IF NOT EXISTS prix (site TEXT, ref TEXT, prix REAL, dispo TEXT,
+                                         ts INTEGER DEFAULT (strftime('%s','now')));
+        CREATE INDEX IF NOT EXISTS idx_prix ON prix (site, ref, ts);
+    """)
+    return con
+
+
+def reference(con, site, ref):
+    lignes = con.execute("""
+        SELECT date(ts, 'unixepoch'), AVG(prix) FROM prix
+        WHERE site=? AND ref=? AND prix > 0
+          AND ts >= strftime('%s','now') - 30*86400 AND ts < strftime('%s','now') - 86400
+        GROUP BY date(ts, 'unixepoch')""", (site, ref)).fetchall()
+    if len(lignes) < MIN_JOURS:
+        return None
+    return statistics.median(moy for _, moy in lignes)
+
+
+# ---------- Discord ----------
+
+def webhook():
+    for ligne in WEBHOOK_FILE.read_text().splitlines():
+        if ligne.strip().startswith("DISCORD_WEBHOOK_URL="):
+            url = ligne.split("=", 1)[1].strip().strip('"')
+            if re.fullmatch(r"https://discord(app)?\.com/api(/v\d+)?/webhooks/\d+/[A-Za-z0-9_-]+", url):
+                return url
+    raise SystemExit("Webhook Discord invalide.")
+
+
+def envoyer(message, url):
+    corps = json.dumps({"content": message[:1950], "allowed_mentions": {"parse": []}}).encode()
+    req = urllib.request.Request(url + "?wait=true", data=corps, method="POST",
+                                 headers={"Content-Type": "application/json", "User-Agent": "RadarPrix/2.0"})
+    for essai in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=20):
+                return
+        except urllib.error.HTTPError as e:
+            if e.code == 429 and essai < 2:
+                time.sleep(5)
+                continue
+            raise RuntimeError(f"Discord a refuse le message (HTTP {e.code})") from None
+
+
+def eur(x):
+    return f"{x:,.2f} €".replace(",", " ").replace(".", ",")
+
+
+def texte_alerte(a):
+    p = a["produit"]
+    if a["type"] == "BAISSE":
+        entete = f"🚨 **BAISSE DE {a['baisse']:.0f} %** — {a['site']} — erreur de prix possible"
+    else:
+        entete = f"🎯 **RAM SOUS LA CIBLE** — {a['site']} ({eur(a['prix_go'])}/Go, cible ≤ {eur(PRIX_GO_MAX)}/Go)"
+    lignes = [entete, f"**{p['titre'][:200]}**", f"Prix : **{eur(p['prix'])}**"]
+    if a.get("ref"):
+        lignes.append(f"Reference (mediane 30 j) : {eur(a['ref'])} (−{(1 - p['prix'] / a['ref']) * 100:.0f} %)")
+    lignes += [p["url"], "_Verifie le prix, le vendeur et le stock sur la fiche avant d'acheter._"]
+    return "\n".join(lignes)
+
+
+# ---------- Programme ----------
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--dry-run", action="store_true")
+    args = ap.parse_args()
+
+    try:
+        etat = json.loads(STATE.read_text())
+    except (FileNotFoundError, ValueError):
+        etat = {}
+    con = ouvrir_db()
+    maintenant = time.time()
+    alertes, messages = [], []
+
+    for i, src in enumerate(SOURCES):
+        if i:
+            time.sleep(PAUSE)
+        if not autorise(src["url"], src["base"]):
+            print(f"{src['site']} : page interdite par robots.txt, ignoree.")
+            continue
+        try:
+            produits = LECTEURS[src["lecteur"]](telecharger(src["url"]), src["base"])
+        except Exception as e:
+            produits = []
+            print(f"{src['site']} : echec de lecture ({type(e).__name__})")
+        produits = list({p["ref"]: p for p in produits}.values())
+        ram = [p for p in produits if ram_bureau_32(p)]
+        print(f"{src['site']} : {len(produits)} produits lus, dont {len(ram)} kits DDR5 de bureau >= 32 Go")
+
+        if not produits:
+            cle = "panne_" + src["lecteur"]
+            if maintenant - etat.get(cle, 0) > 12 * 3600:
+                messages.append(f"⚠️ **Scanner** : aucun produit lu sur {src['site']} (page modifiee ou blocage).")
+                etat[cle] = maintenant
+            continue
+
+        for p in produits:
+            if not args.dry_run:
+                con.execute("INSERT OR REPLACE INTO offres VALUES (?,?,?,?,?)",
+                            (src["site"], p["ref"], p["url"], p["titre"], p["detail"]))
+                con.execute("INSERT INTO prix (site, ref, prix, dispo) VALUES (?,?,?,?)",
+                            (src["site"], p["ref"], p["prix"], p["dispo"]))
+            if p["prix"] <= 0 or not en_stock(p):
+                continue
+            ref = reference(con, src["site"], p["ref"])
+            if ref and p["prix"] <= ref * (1 - SEUIL):
+                alertes.append({"type": "BAISSE", "site": src["site"], "produit": p, "ref": ref,
+                                "baisse": (1 - p["prix"] / ref) * 100})
+            elif ram_bureau_32(p):
+                capa = capacite_go(p["titre"])
+                if p["prix"] / capa <= PRIX_GO_MAX:
+                    alertes.append({"type": "CIBLE", "site": src["site"], "produit": p, "ref": ref,
+                                    "prix_go": p["prix"] / capa})
+        if args.dry_run:
+            print("  Les 5 kits >= 32 Go les moins chers (en stock) :")
+            for p in sorted((p for p in ram if en_stock(p)), key=lambda p: p["prix"])[:5]:
+                print(f"   {p['prix']:>8.2f} EUR  {p['prix'] / capacite_go(p['titre']):5.2f} EUR/Go  {p['titre'][:75]}")
+    con.commit()
+
+    vus = etat.setdefault("alertes", {})
+    a_envoyer = []
+    for a in alertes:
+        cle = a["site"] + "|" + a["produit"]["ref"]
+        prec = vus.get(cle)
+        if prec and maintenant - prec["ts"] < 7 * 86400 and a["produit"]["prix"] > prec["prix"] * 0.97:
+            continue
+        a_envoyer.append(a)
+    a_envoyer = a_envoyer[:MAX_ALERTES]
+    messages = [texte_alerte(a) for a in a_envoyer] + messages
+
+    if args.dry_run:
+        print("\n=== SIMULATION : rien n'est enregistre ni envoye ===")
+        for m in messages:
+            print("\n" + m)
+        if not messages:
+            print("Aucune alerte.")
+        return 0
+
+    url = webhook() if messages else None
+    for a in a_envoyer:
+        envoyer(texte_alerte(a), url)
+        vus[a["site"] + "|" + a["produit"]["ref"]] = {"prix": a["produit"]["prix"], "ts": maintenant}
+        time.sleep(1)
+    for m in messages[len(a_envoyer):]:
+        envoyer(m, url)
+    tmp = STATE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(etat, indent=1))
+    tmp.replace(STATE)
+    print(f"Messages envoyes : {len(messages)}")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (RuntimeError, sqlite3.Error) as e:
+        print("ECHEC :", type(e).__name__, str(e)[:200])
+        sys.exit(1)

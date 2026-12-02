@@ -1,0 +1,10 @@
+# Secrets : ne jamais publier
+discord
+.env
+*.token
+# Bases et etats locaux
+data/*.db
+data/*_state.json
+*.tmp
+# Fichiers Python generes
+__pycache__/

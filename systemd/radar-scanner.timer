@@ -1,0 +1,9 @@
+[Unit]
+Description=Radar - scanner toutes les 30 minutes
+
+[Timer]
+OnCalendar=*:05/30
+Unit=radar-scanner.service
+
+[Install]
+WantedBy=timers.target

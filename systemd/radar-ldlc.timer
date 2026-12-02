@@ -1,0 +1,10 @@
+[Unit]
+Description=Radar LDLC - 5 passages quotidiens
+
+[Timer]
+OnCalendar=*-*-* 08,11,14,17,20:00:00 Europe/Paris
+Persistent=true
+Unit=radar-ldlc.service
+
+[Install]
+WantedBy=timers.target
