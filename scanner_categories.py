@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scanner de pages categorie (RAM, cartes graphiques, processeurs) -> historique SQLite -> Discord.
+"""Scanner de pages categorie (RAM, cartes graphiques, processeurs, cartes meres) -> SQLite -> Discord.
 
 Independant de PriceBuddy. Une page categorie = des dizaines de produits en 1 requete.
 - Respecte robots.txt, pause entre les requetes.
@@ -45,12 +45,21 @@ SOURCES = [
      "url": LD + "carte-graphique-interne/c4684/"},
     {"site": "LDLC", "lecteur": "ldlc", "base": "https://www.ldlc.com", "famille": "cpu",
      "url": LD + "processeur/c4300/"},
+    {"site": "Top Achat", "lecteur": "topachat", "base": "https://www.topachat.com", "famille": "cpu",
+     "url": TA.format("wpr", "ryzen%207")},
+    {"site": "Top Achat", "lecteur": "topachat", "base": "https://www.topachat.com", "famille": "mb",
+     "url": TA.format("w_cm_am5", "b850")},
+    {"site": "LDLC", "lecteur": "ldlc", "base": "https://www.ldlc.com", "famille": "mb",
+     "url": LD + "carte-mere/c4293/"},
 ]
 
 # Prix cibles (EUR) : (nom, motif dans le titre, prix maximum).
 CIBLES_PRIX = {
     "gpu": [("RTX 5070 Ti", r"5070\s?Ti", 850), ("RX 9070 XT", r"9070\s?XT", 750)],
     "cpu": [("Ryzen 7 X3D", r"Ryzen 7 (7800X3D|9800X3D)", 330)],
+    # Cartes meres : Wi-Fi 7 indique dans le titre d'abord, puis Wi-Fi sans precision.
+    "mb": [("B850 Wi-Fi 7", r"B850(?!M-X).*WI-?FI\s?7|B850(?!M-X).*\bBE\d", 200),
+           ("B850 Wi-Fi", r"B850(?!M-X).*WI-?FI", 170)],
 }
 
 
