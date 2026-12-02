@@ -1,0 +1,11 @@
+[Unit]
+Description=Radar - declenche le radar Dealabs sur GitHub Actions
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+Group=ubuntu
+ExecStart=/home/ubuntu/radar-erreur-de-prix/declencher_radar.sh
+TimeoutStartSec=60
