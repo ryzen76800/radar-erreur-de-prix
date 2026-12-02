@@ -1,0 +1,10 @@
+[Unit]
+Description=Radar - recapitulatif hebdomadaire du PC (Discord)
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/ubuntu/radar-erreur-de-prix
+ExecStart=/usr/bin/python3 /home/ubuntu/radar-erreur-de-prix/recap_pc.py
+TimeoutStartSec=300

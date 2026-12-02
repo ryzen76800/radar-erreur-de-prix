@@ -1,0 +1,10 @@
+[Unit]
+Description=Radar - recap PC chaque dimanche matin
+
+[Timer]
+OnCalendar=Sun *-*-* 09:07:00 Europe/Paris
+Persistent=true
+Unit=radar-recap.service
+
+[Install]
+WantedBy=timers.target
