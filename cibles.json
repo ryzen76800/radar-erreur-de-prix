@@ -2,7 +2,7 @@
   {"nom": "RTX 5070 Ti", "motif": "RTX 5070 Ti", "prix_max": 850},
   {"nom": "RX 9070 XT", "motif": "RX 9070 XT", "prix_max": 750},
   {"nom": "Ryzen 7 X3D", "motif": "Ryzen 7 (7800X3D|9800X3D)", "prix_max": 330},
-  {"nom": "Carte mere B850 Wi-Fi 7", "motif": "B850(?!M-X).*WI-?FI\\s?7|B850(?!M-X).*\\bBE\\d", "prix_max": 200},
-  {"nom": "Carte mere B850 Wi-Fi", "motif": "B850(?!M-X).*WI-?FI", "prix_max": 170},
+  {"nom": "Carte mere B850 Wi-Fi 7", "motif": "B850(?!M-X).*WI-?FI\\s?7|B850(?!M-X).*\\bBE\\d", "prix_max": 160},
+  {"nom": "Carte mere B850 Wi-Fi", "motif": "B850(?!M-X).*WI-?FI", "prix_max": 120},
   {"nom": "RAM 32 Go DDR5", "motif": "32 Go \\(2 x 16 Go\\) DDR5", "prix_max": 200}
 ]
