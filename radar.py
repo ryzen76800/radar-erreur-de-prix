@@ -37,7 +37,13 @@ INCLUDE = ['smartphone', 'iphone', 'google pixel', 'samsung galaxy', 'oneplus',
            'macbook', 'ipad', 'tablette', 'ecran pc', 'moniteur', 'monitor',
            'clavier', 'souris', 'carte mere', 'boitier pc', 'alimentation pc',
            'laptop', 'notebook', 'grafikkarte', 'prozessor', 'arbeitsspeicher',
-           'mainboard', 'tastatur', 'gaming maus', 'tablet', 'chromebook']
+           'mainboard', 'tastatur', 'gaming maus', 'tablet', 'chromebook',
+           'ps5', 'playstation', 'xbox', 'nintendo switch', 'switch 2', 'steam deck',
+           'rog ally', 'legion go', 'console', 'manette', 'ecran gaming', 'carte graphique']
+# Consoles et gaming : seulement les tres grosses offres (pas chaque jeu a -50 %).
+GAMING = ['ps5', 'playstation', 'xbox', 'nintendo switch', 'switch 2', 'steam deck',
+          'rog ally', 'legion go', 'console', 'manette']
+MIN_PRICE_GAMING = Decimal('80')
 EXCLUDE = ['reconditionne', 'occasion', 'abonnement', 'forfait', 'reprise',
            'odr', 'remboursement', "bon d'achat", "bons d'achat", 'fidelite',
            'sur la carte', 'nouveaux clients', 'nouveau client', "jusqu'a",
@@ -324,6 +330,8 @@ def candidate(item, now, prices_override=None):
     price, reference, discount = prices
     if price < MIN_PRICE or discount < MIN_DISCOUNT:
         return None, 'sous_le_seuil'
+    if keyword(normalized(title), GAMING) and price < MIN_PRICE_GAMING:
+        return None, 'prix_trop_faible'
     return {'title': title, 'url': 'https://www.' + host + u.path,
             'price': price, 'reference': reference, 'discount': discount}, 'retenu'
 

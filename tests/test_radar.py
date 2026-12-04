@@ -252,3 +252,15 @@ class CibleTests(unittest.TestCase):
         texte = radar.alert_text(self.deal('Sapphire Pulse Radeon RX 9070 XT', '699'))
         self.assertIn('Prix cible atteint : RX 9070 XT', texte)
         self.assertIn('699.00 €', texte)
+
+
+class GamingTests(unittest.TestCase):
+    def test_grosse_offre_console_retenue(self):
+        deal, reason = radar.candidate(item('Console Sony PS5 Slim à 199€ au lieu de 499€'), NOW)
+        self.assertEqual(reason, 'retenu')
+
+    def test_petit_jeu_console_ignore(self):
+        self.assertEqual(radar.candidate(item('Jeu PS5 Astro Bot à 29€ au lieu de 79€'), NOW)[1], 'prix_trop_faible')
+
+    def test_manette_au_dessus_du_minimum(self):
+        self.assertEqual(radar.candidate(item('Manette Xbox Elite Series 2 à 89€ au lieu de 199€'), NOW)[1], 'retenu')
