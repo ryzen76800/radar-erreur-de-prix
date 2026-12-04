@@ -55,6 +55,9 @@ SOURCES = [
     # Decouverte automatique : tous les modeles de la categorie qui correspondent aux cibles.
     {"site": "LeDenicheur", "lecteur": "ledenicheur_liste", "base": "https://ledenicheur.fr", "famille": "gpu",
      "url": "https://ledenicheur.fr/c/cartes-graphiques"},
+    # Memoire RAM filtree sur la DDR5 (un seul parametre : autorise par robots.txt).
+    {"site": "LeDenicheur", "lecteur": "ledenicheur_liste", "base": "https://ledenicheur.fr", "famille": "ram",
+     "url": "https://ledenicheur.fr/c/memoire-ram?1171=37753"},
 ]
 
 # Prix cibles (EUR) : (nom, motif dans le titre, prix maximum).
