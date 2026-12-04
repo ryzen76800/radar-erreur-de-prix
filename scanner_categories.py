@@ -25,6 +25,7 @@ UA = "Mozilla/5.0 (compatible; RadarPrix/1.0; personal price monitoring)"
 PAUSE = 5                 # secondes entre deux requetes
 SEUIL = float(os.environ.get("SEUIL_BAISSE", "50")) / 100
 PRIX_GO_MAX = 6.25        # 200 EUR pour 32 Go
+PRIX_BARRETTE_16 = 100    # une barrette de 16 Go seule
 MIN_JOURS = 3
 MAX_ALERTES = 10
 
@@ -154,18 +155,33 @@ def capacite_go(texte):
     return int(simple.group(1)) if simple else None
 
 
-def ram_bureau_32(p):
+def nb_barrettes(texte):
+    """'2 x 16 Go' -> 2 ; '16 Go' -> 1."""
+    kit = re.search(r"(\d+)\s*x\s*\d+\s*g[ob]", texte.lower())
+    return int(kit.group(1)) if kit else 1
+
+
+def ram_bureau(p, mini):
     t = (p["titre"] + " " + p["detail"]).lower()
     if "ddr5" not in t or re.search(r"so-?dimm|portable|laptop|notebook", t):
         return False
     capa = capacite_go(p["titre"])
-    return capa is not None and capa >= 32
+    return capa is not None and capa >= mini
+
+
+def ram_bureau_32(p):
+    return ram_bureau(p, 32)
+
+
+def barrette_16(p):
+    """Une seule barrette de 16 Go (strategie : en ajouter une identique plus tard)."""
+    return ram_bureau(p, 16) and capacite_go(p["titre"]) == 16 and nb_barrettes(p["titre"]) == 1
 
 
 def correspond(famille, p):
     """Le produit fait-il partie de ce qu'on cherche dans cette famille ?"""
     if famille == "ram":
-        return ram_bureau_32(p)
+        return ram_bureau_32(p) or barrette_16(p)
     return any(re.search(m, p["titre"], re.I) for _, m, _ in CIBLES_PRIX.get(famille, []))
 
 
@@ -176,6 +192,8 @@ def cible_atteinte(famille, p):
             prix_go = p["prix"] / capacite_go(p["titre"])
             if prix_go <= PRIX_GO_MAX:
                 return "RAM DDR5", f"{eur(prix_go)}/Go, cible ≤ {eur(PRIX_GO_MAX)}/Go"
+        elif barrette_16(p) and p["prix"] <= PRIX_BARRETTE_16:
+            return "Barrette DDR5 16 Go", f"cible ≤ {eur(PRIX_BARRETTE_16)}"
         return None
     for nom, motif, maxi in CIBLES_PRIX.get(famille, []):
         if re.search(motif, p["titre"], re.I) and p["prix"] <= maxi:
