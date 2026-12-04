@@ -52,6 +52,9 @@ SOURCES = [
      "url": TA.format("w_cm_am5", "b850")},
     {"site": "LDLC", "lecteur": "ldlc", "base": "https://www.ldlc.com", "famille": "mb",
      "url": LD + "carte-mere/c4293/"},
+    # Decouverte automatique : tous les modeles de la categorie qui correspondent aux cibles.
+    {"site": "LeDenicheur", "lecteur": "ledenicheur_liste", "base": "https://ledenicheur.fr", "famille": "gpu",
+     "url": "https://ledenicheur.fr/c/cartes-graphiques"},
 ]
 
 # Prix cibles (EUR) : (nom, motif dans le titre, prix maximum).
@@ -177,7 +180,62 @@ def lire_ledenicheur(page, base):
     }]
 
 
-LECTEURS = {"topachat": lire_topachat, "ldlc": lire_ldlc, "materiel": lire_materiel, "ledenicheur": lire_ledenicheur}
+def lire_ledenicheur_liste(page, base):
+    """Page categorie LeDenicheur : une carte par produit (lien, nom, caracteristiques, prix le plus bas)."""
+    produits = []
+    for bloc in page.split('<li data-test="ProductGridCard"')[1:]:
+        pid = re.search(r'href="/product\.php\?p=(\d+)"', bloc)
+        nom = re.search(r'data-test="ProductName">([^<]+)<', bloc)
+        prix = re.search(r'>\s*(\d{1,3}(?:[\s\u202f\xa0]\d{3})*,\d{2})\s*(?:&nbsp;|\xa0)?€\s*<', bloc)
+        if not (pid and nom and prix):
+            continue
+        props = re.search(r'class="Properties[^"]*"><span[^>]*>([^<]+)<', bloc)
+        produits.append({
+            "ref": "LD" + pid.group(1), "url": f"{base}/product.php?p={pid.group(1)}",
+            "titre": html.unescape(nom.group(1)).strip(),
+            "detail": html.unescape(props.group(1)).strip() if props else "",
+            "prix": float(re.sub(r"[\s\u202f\xa0]", "", prix.group(1)).replace(",", ".")),
+            "dispo": "in-stock",
+        })
+    return produits
+
+
+HIST = ROOT / "data" / "ledenicheur_historique.json"
+MAX_FICHES_PAR_PASSAGE = 5
+
+
+def enrichir_historique(produits, dry_run=False):
+    """Ajoute la mediane 90 j (fiche produit) aux produits d'une liste LeDenicheur.
+    Chaque fiche est relue au plus une fois par jour, et 5 fiches au maximum par passage."""
+    try:
+        cache = json.loads(HIST.read_text())
+    except (FileNotFoundError, ValueError):
+        cache = {}
+    lues = 0
+    for p in sorted(produits, key=lambda x: cache.get(x["ref"], {}).get("ts", 0)):
+        info = cache.get(p["ref"])
+        if (not info or time.time() - info["ts"] > 86400) and lues < MAX_FICHES_PAR_PASSAGE:
+            time.sleep(PAUSE)
+            lues += 1
+            try:
+                fiche = lire_ledenicheur(telecharger(p["url"]), "https://ledenicheur.fr")
+                info = {"ref_hist": fiche[0]["ref_hist"] if fiche else None,
+                        "marchand": fiche[0]["detail"] if fiche else "", "ts": time.time()}
+                cache[p["ref"]] = info
+            except Exception as e:
+                print(f"  fiche {p['ref']} illisible ({type(e).__name__})")
+        if info:
+            p["ref_hist"] = info.get("ref_hist")
+            if info.get("marchand"):
+                p["detail"] = info["marchand"]
+    if not dry_run:
+        HIST.parent.mkdir(parents=True, exist_ok=True)
+        HIST.write_text(json.dumps(cache, indent=1))
+    return lues
+
+
+LECTEURS = {"topachat": lire_topachat, "ldlc": lire_ldlc, "materiel": lire_materiel,
+            "ledenicheur": lire_ledenicheur, "ledenicheur_liste": lire_ledenicheur_liste}
 
 # Fiches LeDenicheur suivies (fichier ledenicheur.json : [{"id": 14495834, "famille": "gpu"}, ...]).
 LEDENICHEUR = ROOT / "ledenicheur.json"
@@ -393,10 +451,16 @@ def main():
             print(f"{src['site']} : echec de lecture ({type(e).__name__})")
         produits = list({p["ref"]: p for p in produits}.values())
         fam = src["famille"]
+        nb_lus = len(produits)
         ram = [p for p in produits if correspond(fam, p)]
-        print(f"{src['site']} [{fam}] : {len(produits)} produits lus, dont {len(ram)} correspondant a la recherche")
+        if src["lecteur"] == "ledenicheur_liste":
+            # Seuls les modeles cibles sont suivis ; leur historique vient de la fiche produit.
+            produits = ram
+            n = enrichir_historique(produits, args.dry_run)
+            print(f"  LeDenicheur : {len(produits)} modeles cibles decouverts, {n} fiche(s) d'historique relue(s)")
+        print(f"{src['site']} [{fam}] : {nb_lus} produits lus, dont {len(ram)} correspondant a la recherche")
 
-        if not produits:
+        if not nb_lus:
             cle = "panne_" + src["lecteur"] + "_" + fam
             if maintenant - etat.get(cle, 0) > 12 * 3600:
                 messages.append(f"⚠️ **Scanner** : aucun produit lu sur {src['site']} [{fam}] (page modifiee ou blocage).")
