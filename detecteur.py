@@ -24,6 +24,7 @@ import statistics
 import subprocess
 import sys
 import time
+import unicodedata
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -36,7 +37,8 @@ CIBLES = ROOT / "cibles.json"
 WEBHOOK_FILE = ROOT / "discord"
 DB_CONTAINER = os.environ.get("PB_DB_CONTAINER", "pricebuddy-database-1")
 
-SEUIL = float(os.environ.get("SEUIL_BAISSE", "50")) / 100
+SEUIL = float(os.environ.get("SEUIL_BAISSE", "50")) / 100          # composants du PC
+SEUIL_AUTRES = 0.80   # tout le reste
 MIN_JOURS = 3            # jours distincts d'historique (hors 24 h)
 MIN_RELEVES = 5          # releves dans la fenetre de reference
 FRAICHEUR_H = 3          # prix actuel releve il y a moins de 3 h
@@ -115,13 +117,28 @@ def charger_cibles():
     return cibles
 
 
+# Composants du PC : seuil de baisse a 50 %. Tout le reste (consoles, ecrans, PC complets,
+# portables, tablettes...) : 80 %, pour ne garder que les tres grosses offres.
+COMPOSANT_PC = (r"carte graphique|\brtx\b|radeon|geforce|\brx ?\d{4}|processeur|ryzen|intel core|core ultra|"
+                r"\bddr[45]\b|memoire pc|carte mere|\b[abx]\d{3}m?\b|\bssd\b|nvme|alimentation|boitier pc|"
+                r"ventirad|watercooling|refroidissement")
+PAS_COMPOSANT = r"pc portable|laptop|notebook|pc gamer|pc gaming|pc fixe|ordinateur|mini pc|unite centrale|barebone|tablette|console"
+
+
+def est_composant_pc(titre):
+    t = titre.lower()
+    t = "".join(c for c in unicodedata.normalize("NFKD", t) if not unicodedata.combining(c))
+    return bool(re.search(COMPOSANT_PC, t)) and not re.search(PAS_COMPOSANT, t)
+
+
 def analyser(actuels, jours, cibles):
     alertes = []
     for a in actuels:
         if a["prix"] <= 0 or a["dispo"] == "out_of_stock" or a["age_min"] > FRAICHEUR_H * 60:
             continue
         ref = reference(jours.get(a["url_id"]))
-        if ref and a["prix"] <= ref * (1 - SEUIL):
+        seuil = SEUIL if est_composant_pc(a["titre"]) else SEUIL_AUTRES
+        if ref and a["prix"] <= ref * (1 - seuil):
             alertes.append(dict(a, type="BAISSE", ref=ref, baisse=(1 - a["prix"] / ref) * 100))
             continue
         for c in cibles:
@@ -257,7 +274,7 @@ def main():
     if now_paris.hour >= 9 and etat.get("bilan_jour") != now_paris.date().isoformat():
         messages.append(f"📡 **Bilan radar** : {len(actuels)} produits suivis, {frais} releves dans les "
                         f"{FRAICHEUR_H} dernieres heures, {avec_ref} avec historique suffisant, "
-                        f"{len(cibles)} cibles PC. Seuil d'alerte : −{SEUIL * 100:.0f} %.")
+                        f"{len(cibles)} cibles PC. Seuils : −{SEUIL * 100:.0f} % (composants PC), −{SEUIL_AUTRES * 100:.0f} % (reste).")
         etat["bilan_jour"] = now_paris.date().isoformat()
 
     if args.dry_run:
