@@ -13,7 +13,7 @@ Usage :
   python3 scanner_categories.py --dry-run   # lit et affiche, n'enregistre et n'envoie rien
   python3 scanner_categories.py             # enregistre l'historique et envoie les alertes
 """
-import argparse, html, json, os, re, sqlite3, statistics, sys, time
+import argparse, html, json, os, re, sqlite3, statistics, sys, time, unicodedata
 import urllib.error, urllib.request, urllib.robotparser
 from pathlib import Path
 
@@ -23,7 +23,8 @@ STATE = ROOT / "data" / "scanner_state.json"
 WEBHOOK_FILE = ROOT / "discord"
 UA = "Mozilla/5.0 (compatible; RadarPrix/1.0; personal price monitoring)"
 PAUSE = 5                 # secondes entre deux requetes
-SEUIL = float(os.environ.get("SEUIL_BAISSE", "50")) / 100
+SEUIL = float(os.environ.get("SEUIL_BAISSE", "50")) / 100   # composants du PC
+SEUIL_AUTRES = 0.80   # grosses affaires (tout le reste)
 PRIX_GO_MAX = 6.25        # 200 EUR pour 32 Go
 PRIX_BARRETTE_16 = 100    # une barrette de 16 Go seule
 MIN_JOURS = 3
@@ -297,6 +298,20 @@ def barrette_16(p):
     return ram_bureau(p, 16) and capacite_go(p["titre"]) == 16 and nb_barrettes(p["titre"]) == 1
 
 
+# Composants du PC : seuil de baisse a 50 %. Tout le reste (consoles, ecrans, PC complets,
+# portables, tablettes...) : 80 %, pour ne garder que les tres grosses offres.
+COMPOSANT_PC = (r"carte graphique|\brtx\b|radeon|geforce|\brx ?\d{4}|processeur|ryzen|intel core|core ultra|"
+                r"\bddr[45]\b|memoire pc|carte mere|\b[abx]\d{3}m?\b|\bssd\b|nvme|alimentation|boitier pc|"
+                r"ventirad|watercooling|refroidissement")
+PAS_COMPOSANT = r"pc portable|laptop|notebook|pc gamer|pc gaming|pc fixe|ordinateur|mini pc|unite centrale|barebone|tablette|console"
+
+
+def est_composant_pc(titre):
+    t = titre.lower()
+    t = "".join(c for c in unicodedata.normalize("NFKD", t) if not unicodedata.combining(c))
+    return bool(re.search(COMPOSANT_PC, t)) and not re.search(PAS_COMPOSANT, t)
+
+
 def correspond(famille, p):
     """Le produit fait-il partie de ce qu'on cherche dans cette famille ?"""
     if famille == "ram":
@@ -495,7 +510,8 @@ def main():
             if p["prix"] <= 0 or not en_stock(p):
                 continue
             ref = reference(con, src["site"], p["ref"]) or p.get("ref_hist")
-            if ref and p["prix"] <= ref * (1 - SEUIL):
+            seuil = SEUIL if (src.get("mode") != "baisse" and est_composant_pc(p["titre"])) else SEUIL_AUTRES
+            if ref and p["prix"] <= ref * (1 - seuil):
                 alertes.append({"type": "BAISSE", "site": src["site"], "produit": p, "ref": ref,
                                 "baisse": (1 - p["prix"] / ref) * 100})
             else:
