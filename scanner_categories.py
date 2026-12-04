@@ -240,6 +240,16 @@ def enrichir_historique(produits, dry_run=False):
 LECTEURS = {"topachat": lire_topachat, "ldlc": lire_ldlc, "materiel": lire_materiel,
             "ledenicheur": lire_ledenicheur, "ledenicheur_liste": lire_ledenicheur_liste}
 
+# Categories LeDenicheur en mode "grosses affaires" (fichier categories_ledenicheur.json :
+# [{"slug": "consoles", "nom": "Consoles"}, ...]) : tous les produits populaires sont suivis,
+# et seule une chute d'au moins 50 % sous la mediane 90 j declenche une alerte.
+CATEGORIES_LD = ROOT / "categories_ledenicheur.json"
+if CATEGORIES_LD.exists():
+    for _c in json.loads(CATEGORIES_LD.read_text(encoding="utf-8")):
+        SOURCES.append({"site": "LeDenicheur", "lecteur": "ledenicheur_liste", "base": "https://ledenicheur.fr",
+                        "famille": _c.get("nom", _c["slug"]), "mode": "baisse",
+                        "url": "https://ledenicheur.fr/c/" + _c["slug"]})
+
 # Fiches LeDenicheur suivies (fichier ledenicheur.json : [{"id": 14495834, "famille": "gpu"}, ...]).
 LEDENICHEUR = ROOT / "ledenicheur.json"
 if LEDENICHEUR.exists():
@@ -408,7 +418,7 @@ def texte_alerte(a):
         entete = f"🎯 **PRIX CIBLE ATTEINT : {a['libelle']}** — {a['site']} ({a['detail']})"
     lignes = [entete, f"**{p['titre'][:200]}**", f"Prix : **{eur(p['prix'])}**"]
     if a.get("ref"):
-        lignes.append(f"Reference (mediane 30 j) : {eur(a['ref'])} (−{(1 - p['prix'] / a['ref']) * 100:.0f} %)")
+        lignes.append(f"Reference (prix median recent) : {eur(a['ref'])} (−{(1 - p['prix'] / a['ref']) * 100:.0f} %)")
     lignes += [p["url"], "_Verifie le prix, le vendeur et le stock sur la fiche avant d'acheter._"]
     return "\n".join(lignes)
 
@@ -457,7 +467,9 @@ def main():
         nb_lus = len(produits)
         ram = [p for p in produits if correspond(fam, p)]
         if src["lecteur"] == "ledenicheur_liste":
-            # Seuls les modeles cibles sont suivis ; leur historique vient de la fiche produit.
+            # Mode cible : seuls les modeles de la config PC. Mode baisse : tous les produits populaires.
+            if src.get("mode") == "baisse":
+                ram = produits
             produits = ram
             n = enrichir_historique(produits, args.dry_run)
             print(f"  LeDenicheur : {len(produits)} modeles cibles decouverts, {n} fiche(s) d'historique relue(s)")
