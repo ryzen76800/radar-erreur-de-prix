@@ -1,3 +1,9 @@
 [
-  {"slug": "consoles-jeux", "nom": "Consoles"}
+  {"slug": "consoles-jeux", "nom": "Consoles"},
+  {"slug": "manettes", "nom": "Manettes"},
+  {"slug": "ecrans-pc", "nom": "Ecrans PC"},
+  {"slug": "claviers", "nom": "Claviers"},
+  {"slug": "boitiers-pc", "nom": "Boitiers PC"},
+  {"slug": "ordinateurs-de-bureau", "nom": "PC de bureau"},
+  {"slug": "tablettes", "nom": "Tablettes"}
 ]
