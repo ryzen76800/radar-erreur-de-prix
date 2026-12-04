@@ -9,9 +9,10 @@ jobs:
     steps:
       - shell: bash
         run: |
+          set +e
           UA="RadarPrix/1.0 (personal price monitoring)"
-          echo "===== LeDenicheur recherche"
-          code=$(curl -s -m 25 -A "$UA" -o /tmp/s -w '%{http_code}' "https://ledenicheur.fr/search?search=rx%209070%20xt")
+          echo "===== LeDenicheur accueil (liens produits)"
+          code=$(curl -s -m 25 -A "$UA" -o /tmp/s -w '%{http_code}' "https://ledenicheur.fr/")
           echo "HTTP $code, $(wc -c < /tmp/s) octets, prix: $(grep -o '€' /tmp/s | wc -l), NEXT_DATA: $(grep -c '__NEXT_DATA__' /tmp/s), JSON-LD: $(grep -o '"@type":"[A-Za-z]*"' /tmp/s | sort -u | tr '\n' ' ')"
           grep -oE 'href="/p/[0-9]+/?[^"]*"' /tmp/s | sort -u | head -5
           P=$(grep -oE 'href="/p/[0-9]+/?[^"]*"' /tmp/s | head -1 | sed 's/href="//;s/"//')
