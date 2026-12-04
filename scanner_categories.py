@@ -140,7 +140,51 @@ def lire_materiel(page, base):
     return produits
 
 
-LECTEURS = {"topachat": lire_topachat, "ldlc": lire_ldlc, "materiel": lire_materiel}
+def lire_ledenicheur(page, base):
+    """Fiche produit LeDenicheur : prix le plus bas (JSON-LD) + historique des prix integre.
+
+    L'historique sert de reference immediate (mediane des 90 derniers jours) :
+    pas besoin d'attendre 3 jours d'historique local pour detecter une baisse."""
+    produit = None
+    for bloc in re.findall(r'<script[^>]+application/ld\+json[^>]*>(.*?)</script>', page, re.S | re.I):
+        try:
+            d = json.loads(bloc.strip())
+        except ValueError:
+            continue
+        for o in (d if isinstance(d, list) else [d]):
+            if isinstance(o, dict) and o.get("@type") == "Product" and isinstance(o.get("offers"), dict):
+                produit = o
+    if not produit or not produit["offers"].get("lowPrice"):
+        return []
+    of = produit["offers"]
+    prix = float(of["lowPrice"])
+    pid = re.search(r"p=(\d+)", str(of.get("url", ""))) or re.search(r"/p/(\d+)", str(of.get("url", "")))
+    txt = page.replace('\\"', '"')
+    historique = [(nom, date, actif == "true", int(centimes) / 100) for nom, date, actif, centimes in re.findall(
+        r'"shopName":"([^"]+)","date":"([0-9T:.\-]+)Z?","name":"[^"]*","active":(true|false),"price":(\d+)', txt)]
+    limite = time.strftime("%Y-%m-%d", time.gmtime(time.time() - 90 * 86400))
+    recents = sorted(px for _, date, _, px in historique if date[:10] >= limite and px > 0)
+    marchand = next((nom for nom, _, actif, px in sorted(historique, key=lambda h: h[1], reverse=True)
+                     if actif and abs(px - prix) < 0.01), "")
+    return [{
+        "ref": "LD" + (pid.group(1) if pid else str(abs(hash(produit.get("name", ""))))),
+        "url": of.get("url") or produit.get("url", ""),
+        "titre": html.unescape(produit.get("name", "")).strip(),
+        "detail": f"{of.get('offerCount', '?')} offres" + (f", moins cher chez {marchand}" if marchand else ""),
+        "prix": prix,
+        "dispo": "in-stock" if of.get("offerCount") else "out-of-stock",
+        "ref_hist": statistics.median(recents) if len(recents) >= 5 else None,
+    }]
+
+
+LECTEURS = {"topachat": lire_topachat, "ldlc": lire_ldlc, "materiel": lire_materiel, "ledenicheur": lire_ledenicheur}
+
+# Fiches LeDenicheur suivies (fichier ledenicheur.json : [{"id": 14495834, "famille": "gpu"}, ...]).
+LEDENICHEUR = ROOT / "ledenicheur.json"
+if LEDENICHEUR.exists():
+    for _f in json.loads(LEDENICHEUR.read_text(encoding="utf-8")):
+        SOURCES.append({"site": "LeDenicheur", "lecteur": "ledenicheur", "base": "https://ledenicheur.fr",
+                        "famille": _f["famille"], "url": f"https://ledenicheur.fr/product.php?p={int(_f['id'])}"})
 
 
 # ---------- Analyse RAM ----------
@@ -358,7 +402,7 @@ def main():
                             (src["site"], p["ref"], p["prix"], p["dispo"]))
             if p["prix"] <= 0 or not en_stock(p):
                 continue
-            ref = reference(con, src["site"], p["ref"])
+            ref = reference(con, src["site"], p["ref"]) or p.get("ref_hist")
             if ref and p["prix"] <= ref * (1 - SEUIL):
                 alertes.append({"type": "BAISSE", "site": src["site"], "produit": p, "ref": ref,
                                 "baisse": (1 - p["prix"] / ref) * 100})
@@ -370,7 +414,9 @@ def main():
         if args.dry_run:
             print("  Les 3 moins chers correspondants (en stock) :")
             for p in sorted((p for p in ram if en_stock(p)), key=lambda p: p["prix"])[:3]:
-                print(f"   {p['prix']:>8.2f} EUR  {p['titre'][:80]}")
+                hist = f" | mediane 90 j : {p['ref_hist']:.0f} EUR" if p.get("ref_hist") else ""
+                print(f"   {p['prix']:>8.2f} EUR  {p['titre'][:70]}  ({p['detail']}{hist})" if p.get("ref_hist") or src["lecteur"] == "ledenicheur"
+                      else f"   {p['prix']:>8.2f} EUR  {p['titre'][:80]}")
     con.commit()
 
     vus = etat.setdefault("alertes", {})
