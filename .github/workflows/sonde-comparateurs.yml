@@ -1,0 +1,24 @@
+# Sonde temporaire : robots.txt et accessibilite des comparateurs de prix. A supprimer apres usage.
+name: Sonde comparateurs
+on:
+  workflow_dispatch:
+jobs:
+  sonde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - shell: bash
+        run: |
+          UA="RadarPrix/1.0 (personal price monitoring)"
+          for site in https://www.achatmoinscher.com https://ledenicheur.fr https://www.comparor.com https://www.idealo.fr; do
+            echo "===== $site"
+            code=$(curl -s -m 20 -A "$UA" -o /tmp/r -w '%{http_code}' "$site/robots.txt")
+            echo "robots.txt : HTTP $code, $(wc -c < /tmp/r) octets"
+            awk 'BEGIN{IGNORECASE=1} /^user-agent:/{ua=$0} /^(dis)?allow:/ && ua ~ /\*/' /tmp/r | head -25
+            grep -iE "^user-agent:" /tmp/r | sort | uniq -c | sort -rn | head -5
+            code=$(curl -s -m 20 -A "$UA" -o /tmp/p -w '%{http_code}' "$site/")
+            echo "accueil : HTTP $code, $(wc -c < /tmp/p) octets, prix : $(grep -o '€' /tmp/p | wc -l)"
+            sleep 3
+          done
+          code=$(curl -s -m 20 -A "$UA" -o /tmp/p -w '%{http_code}' "https://www.idealo.fr/cat/16073F106580114/cartes-graphiques.html")
+          echo "idealo categorie : HTTP $code, $(wc -c < /tmp/p) octets, prix : $(grep -o '€' /tmp/p | wc -l), JSON-LD : $(grep -o '"@type":"[A-Za-z]*"' /tmp/p | sort -u | head -5 | tr '\n' ' ')"
