@@ -36,6 +36,7 @@ COMPOSANTS = [
     ("cpu", "Ryzen 7 7800X3D / 9800X3D", "cpu", r"Ryzen 7 (7800X3D|9800X3D)", 330),
     ("mb", "Carte mere B850 Wi-Fi", "mb", r"B850(?!M-X).*WI-?FI", 160),
     ("ram", "RAM DDR5 32 Go (2 x 16)", "ram", None, 200),
+    ("ram16", "RAM DDR5 16 Go (1 barrette, a doubler plus tard)", "ram16", None, 100),
 ]
 PARIS = ZoneInfo("Europe/Paris")
 
@@ -85,6 +86,9 @@ def meilleure_offre(offres, famille, motif):
         if famille == "ram":
             if not (s.ram_bureau_32(o) and s.capacite_go(o["titre"]) == 32):
                 continue
+        elif famille == "ram16":
+            if not s.barrette_16(o):
+                continue
         elif not re.search(motif, o["titre"], re.I):
             continue
         candidates.append(o)
@@ -120,6 +124,7 @@ def construire(offres, precedent):
     autres = [prix[k] for k in ("cpu", "mb", "ram") if k in prix]
     if gpus and len(autres) == 3:
         total = min(gpus) + sum(autres) + FRAIS_FIXES
+        total16 = total - prix["ram"] + prix["ram16"] if "ram16" in prix else None
         memo["total"] = total
         cible_totale = min(750, 850) + 330 + 160 + 200 + FRAIS_FIXES
         ecart = total - BUDGET
@@ -132,7 +137,12 @@ def construire(offres, precedent):
         lignes += ["", f"💰 **Total configuration** (carte graphique la moins chere) : **{d.eur(total)}**"
                        f"{fleche(total, precedent.get('total'))}",
                    f"Budget {d.eur(BUDGET)} → {'+' if ecart > 0 else '−'}{d.eur(abs(ecart))} · "
-                   f"total aux prix cibles : {d.eur(cible_totale)}", verdict]
+                   f"total aux prix cibles : {d.eur(cible_totale)}"]
+        if total16 is not None:
+            memo["total16"] = total16
+            lignes.append(f"💡 Avec 16 Go (1 barrette) au lieu de 32 Go : **{d.eur(total16)}**"
+                          f"{fleche(total16, precedent.get('total16'))} (−{d.eur(total - total16)})")
+        lignes.append(verdict)
     else:
         lignes += ["", "Total non calculable : un composant n'a aucune offre en stock."]
     lignes.append("_Prix en stock, vendus par le marchand. SSD de 2 To deja possede._")
