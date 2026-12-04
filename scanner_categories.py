@@ -58,6 +58,10 @@ SOURCES = [
     # Memoire RAM filtree sur la DDR5 (un seul parametre : autorise par robots.txt).
     {"site": "LeDenicheur", "lecteur": "ledenicheur_liste", "base": "https://ledenicheur.fr", "famille": "ram",
      "url": "https://ledenicheur.fr/c/memoire-ram?1171=37753"},
+    {"site": "LeDenicheur", "lecteur": "ledenicheur_liste", "base": "https://ledenicheur.fr", "famille": "cpu",
+     "url": "https://ledenicheur.fr/c/processeurs"},
+    {"site": "LeDenicheur", "lecteur": "ledenicheur_liste", "base": "https://ledenicheur.fr", "famille": "mb",
+     "url": "https://ledenicheur.fr/c/cartes-meres"},
 ]
 
 # Prix cibles (EUR) : (nom, motif dans le titre, prix maximum).
@@ -204,7 +208,7 @@ def lire_ledenicheur_liste(page, base):
 
 
 HIST = ROOT / "data" / "ledenicheur_historique.json"
-MAX_FICHES_PAR_PASSAGE = 5
+MAX_FICHES_PAR_PASSAGE = 3   # par categorie : chaque passage reste sous 10 minutes
 
 
 def enrichir_historique(produits, dry_run=False):
