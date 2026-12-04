@@ -257,10 +257,19 @@ _robots = {}
 
 
 def autorise(url, base):
+    """robots.txt selon la RFC 9309, lu avec la signature du radar (et non Python-urllib) :
+    2xx -> regles appliquees ; 4xx -> acces permis ; 5xx ou reseau -> abstention."""
     if base not in _robots:
-        rp = urllib.robotparser.RobotFileParser(base + "/robots.txt")
+        rp = urllib.robotparser.RobotFileParser()
+        req = urllib.request.Request(base + "/robots.txt", headers={"User-Agent": UA})
         try:
-            rp.read()
+            with urllib.request.urlopen(req, timeout=20) as r:
+                rp.parse(r.read(500_000).decode("utf-8", "replace").splitlines())
+        except urllib.error.HTTPError as e:
+            if 400 <= e.code < 500:
+                rp.allow_all = True
+            else:
+                rp = None
         except Exception:
             rp = None
         _robots[base] = rp
