@@ -26,7 +26,8 @@ FEEDS = ['https://www.dealabs.com/rss/groupe/informatique', 'https://www.dealabs
 SITES = {'dealabs.com': ('Dealabs · France', '/bons-plans/'),
          'mydealz.de': ('Mydealz · Allemagne', '/deals/')}
 DETAIL_LIMIT_PER_SOURCE = 8
-MIN_DISCOUNT = Decimal('50')
+MIN_DISCOUNT = Decimal('50')        # composants du PC
+MIN_DISCOUNT_AUTRES = Decimal('80') # tout le reste
 MIN_PRICE = Decimal('20')
 MAX_AGE_HOURS = 6
 MAX_ALERTS = 5
@@ -303,6 +304,20 @@ def parse_feed(data):
              ['title', 'description', 'link', 'pubDate']} for item in items]
 
 
+# Composants du PC : seuil de baisse a 50 %. Tout le reste (consoles, ecrans, PC complets,
+# portables, tablettes...) : 80 %, pour ne garder que les tres grosses offres.
+COMPOSANT_PC = (r"carte graphique|\brtx\b|radeon|geforce|\brx ?\d{4}|processeur|ryzen|intel core|core ultra|"
+                r"\bddr[45]\b|memoire pc|carte mere|\b[abx]\d{3}m?\b|\bssd\b|nvme|alimentation|boitier pc|"
+                r"ventirad|watercooling|refroidissement")
+PAS_COMPOSANT = r"pc portable|laptop|notebook|pc gamer|pc gaming|pc fixe|ordinateur|mini pc|unite centrale|barebone|tablette|console"
+
+
+def est_composant_pc(titre):
+    t = titre.lower()
+    t = "".join(c for c in unicodedata.normalize("NFKD", t) if not unicodedata.combining(c))
+    return bool(re.search(COMPOSANT_PC, t)) and not re.search(PAS_COMPOSANT, t)
+
+
 def candidate(item, now, prices_override=None):
     title = plain(item['title'])
     description = plain(item['description'])
@@ -328,7 +343,8 @@ def candidate(item, now, prices_override=None):
     if prices is None:
         return None, 'prix_ou_reference_absent'
     price, reference, discount = prices
-    if price < MIN_PRICE or discount < MIN_DISCOUNT:
+    seuil = MIN_DISCOUNT if est_composant_pc(title) else MIN_DISCOUNT_AUTRES
+    if price < MIN_PRICE or discount < seuil:
         return None, 'sous_le_seuil'
     if keyword(normalized(title), GAMING) and price < MIN_PRICE_GAMING:
         return None, 'prix_trop_faible'

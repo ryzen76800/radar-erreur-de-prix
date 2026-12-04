@@ -210,7 +210,7 @@ class ScopeAndSourceTests(unittest.TestCase):
 
     def test_it_and_smartphone_only(self):
         for title in ['Smartphone Samsung Galaxy S25', 'SSD Samsung', 'PC portable Lenovo', 'Grafikkarte GeForce RTX', 'Clavier Logitech']:
-            self.assertIsNotNone(radar.candidate(item(title), NOW, (Decimal('100'), Decimal('250'), Decimal('60')))[0])
+            self.assertIsNotNone(radar.candidate(item(title), NOW, (Decimal('100'), Decimal('600'), Decimal('85')))[0])
         for title in ['Casque Star Wars', 'Dyson aspirateur', 'Galaxy Watch', 'Tablette de chocolat', 'Coque pour iPhone']:
             offer = item(title)
             self.assertIsNone(radar.candidate(offer, NOW, (Decimal('100'), Decimal('250'), Decimal('60')))[0])
@@ -256,11 +256,22 @@ class CibleTests(unittest.TestCase):
 
 class GamingTests(unittest.TestCase):
     def test_grosse_offre_console_retenue(self):
-        deal, reason = radar.candidate(item('Console Sony PS5 Slim à 199€ au lieu de 499€'), NOW)
+        deal, reason = radar.candidate(item('Console Sony PS5 Slim à 99€ au lieu de 499€'), NOW)
         self.assertEqual(reason, 'retenu')
 
     def test_petit_jeu_console_ignore(self):
-        self.assertEqual(radar.candidate(item('Jeu PS5 Astro Bot à 29€ au lieu de 79€'), NOW)[1], 'prix_trop_faible')
+        self.assertIsNone(radar.candidate(item('Jeu PS5 Astro Bot à 29€ au lieu de 79€'), NOW)[0])
+        self.assertEqual(radar.candidate(item('Jeu PS5 Astro Bot à 25€ au lieu de 199€'), NOW)[1], 'prix_trop_faible')
 
     def test_manette_au_dessus_du_minimum(self):
-        self.assertEqual(radar.candidate(item('Manette Xbox Elite Series 2 à 89€ au lieu de 199€'), NOW)[1], 'retenu')
+        self.assertEqual(radar.candidate(item('Manette Xbox Elite Series 2 à 89€ au lieu de 449€'), NOW)[1], 'retenu')
+
+
+class SeuilsTests(unittest.TestCase):
+    def test_composant_pc_a_50(self):
+        self.assertEqual(radar.candidate(item('Carte graphique RTX 5070 Ti à 499€ au lieu de 999€'), NOW)[1], 'retenu')
+
+    def test_reste_a_80(self):
+        self.assertEqual(radar.candidate(item('PC portable gamer RTX 5070 à 700€ au lieu de 1400€'), NOW)[1], 'sous_le_seuil')
+        self.assertEqual(radar.candidate(item('Console PS5 Pro à 300€ au lieu de 799€'), NOW)[1], 'sous_le_seuil')
+        self.assertEqual(radar.candidate(item('Console PS5 Pro à 150€ au lieu de 799€'), NOW)[1], 'retenu')
