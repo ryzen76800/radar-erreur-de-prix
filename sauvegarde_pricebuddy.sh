@@ -51,5 +51,8 @@ find "$DEST" -maxdepth 1 -type f \( -name 'pricebuddy_*.sql.gz' -o -name 'scanne
     -mtime +"$GARDER_JOURS" -delete
 find "$DEST" -maxdepth 1 -type f -name '*.tmp*' -mmin +120 -delete
 
+# Lisible par ubuntu (pour telecharger une copie sur le PC avec scp)
+chown -R ubuntu:ubuntu "$DEST"
+
 echo "Sauvegarde OK : $(du -h "$SQL" | cut -f1) pour PriceBuddy"
 ls -lh "$DEST" | tail -n +2
