@@ -14,9 +14,10 @@ on:
         default: false
   push:
     branches: [main]
-    paths: ['.github/workflows/radar.yml', 'radar.py']
+    paths: ['.github/workflows/radar.yml', 'radar.py', 'veille_vps.py']
 permissions:
   contents: write
+  actions: read
 concurrency:
   group: radar-prix
   cancel-in-progress: false
@@ -44,6 +45,12 @@ jobs:
           else
             python3 radar.py
           fi
+      - name: Vérifier que le VPS déclenche toujours le radar
+        if: always() && github.event_name == 'schedule'
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 veille_vps.py
       - name: Enregistrer les fiches pour réparer le lecteur
         if: always() && inputs.status == true
         uses: actions/upload-artifact@v4
@@ -56,10 +63,9 @@ jobs:
         if: always()
         shell: bash
         run: |
-          if [ ! -f data/state.json ]; then exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add data/state.json
+          for f in data/state.json data/veille_vps.json; do [ -f "$f" ] && git add "$f"; done
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "Mémoriser les alertes du radar"
           git pull --rebase origin main
