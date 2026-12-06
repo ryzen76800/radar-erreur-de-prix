@@ -275,3 +275,27 @@ class SeuilsTests(unittest.TestCase):
         self.assertEqual(radar.candidate(item('PC portable gamer RTX 5070 à 700€ au lieu de 1400€'), NOW)[1], 'sous_le_seuil')
         self.assertEqual(radar.candidate(item('Console PS5 Pro à 300€ au lieu de 799€'), NOW)[1], 'sous_le_seuil')
         self.assertEqual(radar.candidate(item('Console PS5 Pro à 150€ au lieu de 799€'), NOW)[1], 'retenu')
+
+
+class SanteTests(unittest.TestCase):
+    """Le controle de sante ne doit signaler que les vraies pannes."""
+    def lancer(self, resultat_fiche):
+        import io
+        rss = ('<rss><channel><item><title>Carte graphique RTX 5070 Ti</title>'
+               '<description>&lt;strong&gt;499€ - Marchand&lt;/strong&gt;</description>'
+               '<link>https://www.dealabs.com/bons-plans/rtx-123</link>'
+               f'<pubDate>{format_datetime(datetime.fromtimestamp(NOW, timezone.utc))}</pubDate></item></channel></rss>').encode()
+        class Reponse(io.BytesIO):
+            def __enter__(self): return self
+            def __exit__(self, *a): pass
+        with TemporaryDirectory() as d, \
+             patch.object(radar, 'urlopen', side_effect=lambda *a, **k: Reponse(rss)), \
+             patch.object(radar, 'enrich_item', return_value=(None, resultat_fiche)), \
+             patch.object(radar.time, 'time', return_value=NOW), patch.object(radar.time, 'sleep'):
+            return radar.run(dry_run=True, state_path=Path(d) / 'state.json')
+
+    def test_offre_sans_prix_habituel_nest_pas_une_panne(self):
+        self.assertEqual(self.lancer('reference_absente_ou_ambigue; champs=adEligibilityStatus,canonicalUrl'), 0)
+
+    def test_fiche_bloquee_est_une_panne(self):
+        self.assertEqual(self.lancer('HTTP 403'), 2)

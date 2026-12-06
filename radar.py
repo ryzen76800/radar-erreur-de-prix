@@ -515,6 +515,10 @@ def run(dry_run=False, status=False, state_path=Path('data/state.json')):
                             source_details += 1
                             prices, detail_reason = enrich_item(item, capture=status)
                             print('FICHE ' + json.dumps({'url': item['link'], 'resultat': detail_reason}, ensure_ascii=False))
+                            # Fiche "lisible" : structure Dealabs reconnue, avec ou sans prix de reference.
+                            if (detail_reason in ('reference_fiche', 'offre_expiree')
+                                    or detail_reason.startswith('reference_absente_ou_ambigue; champs=a')):
+                                stats['fiches_lisibles'] += 1
                             if prices is not None:
                                 stats['references_fiches'] += 1
                                 deal, reason = candidate(item, now, prices)
@@ -546,7 +550,9 @@ def run(dry_run=False, status=False, state_path=Path('data/state.json')):
     print(json.dumps({'compteurs': dict(stats), 'erreurs': errors}, ensure_ascii=False))
     # Refuse a green success when no usable price data can be interpreted.
     analyzable = stats['retenu'] + stats['sous_le_seuil']
-    no_prices = sum(stats[k] for k in ('prix_ou_reference_absent', 'fiche_non_confirmee', 'quota_fiches_atteint', 'prix_flux_absent')) > 0 and analyzable == 0
+    # Panne reelle seulement : flux illisibles, ou fiches consultees dont aucune n'est lisible
+    # (structure du site changee ou blocage). Une offre sans "prix habituel" n'est pas une panne.
+    no_prices = detail_count > 0 and stats['fiches_lisibles'] == 0
     unhealthy = not stats['flux_lus'] or no_prices
     summary = ('⚠️ Surveillance non validée' if unhealthy else '📡 Contrôle du radar terminé')
     summary += (f"\nFlux lus : {stats['flux_lus']}/{len(FEEDS)}. "
@@ -555,7 +561,7 @@ def run(dry_run=False, status=False, state_path=Path('data/state.json')):
                 f"Fiches consultées : {detail_count}/{DETAIL_LIMIT_PER_SOURCE * len(FEEDS)} maximum ; références trouvées : {stats['references_fiches']}.\n"
                 'Sources : Dealabs (informatique, nouveautes, hot), Mydealz (hot).\n')
     if no_prices:
-        summary += 'Le lecteur ne trouve pas les données nécessaires au filtre −50 % dans les offres ciblées.\n'
+        summary += 'Aucune fiche Dealabs/Mydealz lisible : structure du site modifiée ou blocage.\n'
     if errors:
         summary += 'Sources en erreur :\n' + '\n'.join(errors) + '\n'
     summary += 'Consulte Actions sur GitHub si le contrôle échoue. Aucun bénéfice garanti.'
