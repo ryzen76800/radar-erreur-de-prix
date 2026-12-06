@@ -169,7 +169,7 @@ def main():
         print("\n=== SIMULATION : rien n'est envoye ni enregistre ===\n")
         print(message)
         return 0
-    d.envoyer(message, d.webhook())
+    d.envoyer(message, d.webhook("pc"))
     STATE.parent.mkdir(parents=True, exist_ok=True)
     STATE.write_text(json.dumps(memo, indent=1))
     print("Recap envoye.")

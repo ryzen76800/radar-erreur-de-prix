@@ -32,6 +32,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import journal
+import revente
 import verification
 
 ROOT = Path(__file__).resolve().parent
@@ -141,8 +142,9 @@ def analyser(actuels, jours, cibles):
             continue
         ref = reference(jours.get(a["url_id"]))
         seuil = SEUIL if est_composant_pc(a["titre"]) else SEUIL_AUTRES
-        if ref and a["prix"] <= ref * (1 - seuil):
-            alertes.append(dict(a, type="BAISSE", ref=ref, baisse=(1 - a["prix"] / ref) * 100))
+        est = revente.estimer(a["titre"], a["prix"], ref) if ref else None
+        if ref and (a["prix"] <= ref * (1 - seuil) or (est and not est_composant_pc(a["titre"]))):
+            alertes.append(dict(a, type="BAISSE", ref=ref, baisse=(1 - a["prix"] / ref) * 100, revente=est))
             continue
         for c in cibles:
             if c["_re"].search(a["titre"]) and a["prix"] <= c["prix_max"]:
@@ -164,15 +166,24 @@ def deja_signale(alerte, etat, maintenant):
 
 # ---------- Discord ----------
 
-def webhook():
+SALONS = {"general": "DISCORD_WEBHOOK_URL", "pc": "DISCORD_WEBHOOK_PC", "revente": "DISCORD_WEBHOOK_REVENTE"}
+
+
+def webhook(salon="general"):
+    """Lien du salon demande ; sans lien dedie, le salon principal (DISCORD_WEBHOOK_URL)."""
     if not WEBHOOK_FILE.exists():
         raise SystemExit("Fichier webhook absent : " + str(WEBHOOK_FILE))
+    liens = {}
     for ligne in WEBHOOK_FILE.read_text().splitlines():
-        if ligne.strip().startswith("DISCORD_WEBHOOK_URL="):
-            url = ligne.split("=", 1)[1].strip().strip('"')
+        if "=" in ligne:
+            nom, url = ligne.split("=", 1)
+            url = url.strip().strip('"')
             if re.fullmatch(r"https://discord(app)?\.com/api(/v\d+)?/webhooks/\d+/[A-Za-z0-9_-]+", url):
-                return url
-    raise SystemExit("Webhook Discord invalide dans le fichier 'discord'.")
+                liens[nom.strip()] = url
+    url = liens.get(SALONS.get(salon, ""), liens.get("DISCORD_WEBHOOK_URL"))
+    if not url:
+        raise SystemExit("Webhook Discord invalide dans le fichier 'discord'.")
+    return url
 
 
 def envoyer(message, url):
@@ -201,7 +212,9 @@ def texte_alerte(a):
     dispo = {"in_stock": "en stock", "back_order": "sur commande (delai)"}.get(a["dispo"], a["dispo"] or "inconnue")
     heure = datetime.strptime(a["date"], "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc).astimezone(PARIS)
     lignes = []
-    if a["type"] == "BAISSE":
+    if a["type"] == "BAISSE" and salon(a) == "revente" and a["baisse"] < SEUIL_AUTRES * 100:
+        lignes.append(f"💰 **OPPORTUNITE DE REVENTE — BAISSE DE {a['baisse']:.0f} %**")
+    elif a["type"] == "BAISSE":
         lignes.append(f"🚨 **BAISSE DE {a['baisse']:.0f} %** — erreur de prix possible")
     else:
         lignes.append(f"🎯 **PRIX CIBLE ATTEINT** — {a['cible']} (cible ≤ {eur(a['prix_max'])})")
@@ -216,10 +229,19 @@ def texte_alerte(a):
         lignes.append("⚠️ Prix tres bas : verifie qu'il ne s'agit pas d'une erreur de lecture.")
     if "verif" in a:
         lignes.append(verification.mention(a["verif"]))
+    if a.get("revente"):
+        lignes.append(revente.texte(a["revente"]))
     lignes.append(f"Disponibilite : {dispo} · releve a {heure:%H:%M}")
     lignes.append(a["url"])
     lignes.append("_Verifie le prix, le vendeur et le stock sur la fiche avant d'acheter._")
     return "\n".join(lignes)
+
+
+def salon(a):
+    """pc : composants de la config et prix cibles ; revente : marge estimee ; general : le reste."""
+    if a["type"] == "CIBLE" or est_composant_pc(a["titre"]):
+        return "pc"
+    return "revente" if a.get("revente") else "general"
 
 
 # ---------- Etat ----------
@@ -288,15 +310,15 @@ def main():
 
     if args.dry_run:
         print("\n=== SIMULATION : rien n'est envoye ni enregistre ===")
-        for m in messages:
-            print("\n" + m)
+        for i, m in enumerate(messages):
+            print(f"\n[salon {salon(a_envoyer[i]) if i < len(a_envoyer) else 'general'}]\n" + m)
         if not messages:
             print("Aucun message a envoyer.")
         return 0
 
     url = webhook() if messages else None
     for a, m in zip(a_envoyer, messages):
-        envoyer(m, url)
+        envoyer(m, webhook(salon(a)))
         etat.setdefault("alertes", {})[str(a["url_id"])] = {"prix": a["prix"], "ts": maintenant}
         journal.noter("pricebuddy", a["type"], a["url"], a["titre"], a["prix"], a.get("ref"), a.get("verif"))
         sauver_etat(etat)

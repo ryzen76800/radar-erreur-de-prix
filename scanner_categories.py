@@ -18,6 +18,7 @@ import urllib.error, urllib.request, urllib.robotparser
 from pathlib import Path
 
 import journal
+import revente
 import verification
 
 ROOT = Path(__file__).resolve().parent
@@ -404,13 +405,29 @@ def reference(con, site, ref):
 
 # ---------- Discord ----------
 
-def webhook():
+SALONS = {"general": "DISCORD_WEBHOOK_URL", "pc": "DISCORD_WEBHOOK_PC", "revente": "DISCORD_WEBHOOK_REVENTE"}
+
+
+def webhook(salon="general"):
+    """Lien du salon demande ; sans lien dedie, le salon principal (DISCORD_WEBHOOK_URL)."""
+    liens = {}
     for ligne in WEBHOOK_FILE.read_text().splitlines():
-        if ligne.strip().startswith("DISCORD_WEBHOOK_URL="):
-            url = ligne.split("=", 1)[1].strip().strip('"')
+        if "=" in ligne:
+            nom, url = ligne.split("=", 1)
+            url = url.strip().strip('"')
             if re.fullmatch(r"https://discord(app)?\.com/api(/v\d+)?/webhooks/\d+/[A-Za-z0-9_-]+", url):
-                return url
-    raise SystemExit("Webhook Discord invalide.")
+                liens[nom.strip()] = url
+    url = liens.get(SALONS.get(salon, ""), liens.get("DISCORD_WEBHOOK_URL"))
+    if not url:
+        raise SystemExit("Webhook Discord invalide.")
+    return url
+
+
+def salon(a):
+    """pc : composants de la config et prix cibles ; revente : marge estimee ; general : le reste."""
+    if a["type"] == "CIBLE" or (a.get("src", {}).get("mode") != "baisse" and est_composant_pc(a["produit"]["titre"])):
+        return "pc"
+    return "revente" if a.get("revente") else "general"
 
 
 def envoyer(message, url):
@@ -434,13 +451,17 @@ def eur(x):
 
 def texte_alerte(a):
     p = a["produit"]
-    if a["type"] == "BAISSE":
+    if a["type"] == "BAISSE" and salon(a) == "revente" and a["baisse"] < SEUIL_AUTRES * 100:
+        entete = f"💰 **OPPORTUNITE DE REVENTE — BAISSE DE {a['baisse']:.0f} %** — {a['site']}"
+    elif a["type"] == "BAISSE":
         entete = f"🚨 **BAISSE DE {a['baisse']:.0f} %** — {a['site']} — erreur de prix possible"
     else:
         entete = f"🎯 **PRIX CIBLE ATTEINT : {a['libelle']}** — {a['site']} ({a['detail']})"
     lignes = [entete, f"**{p['titre'][:200]}**", f"Prix : **{eur(p['prix'])}**"]
     if a.get("ref"):
         lignes.append(f"Reference (prix median recent) : {eur(a['ref'])} (−{(1 - p['prix'] / a['ref']) * 100:.0f} %)")
+    if a.get("revente"):
+        lignes.append(revente.texte(a["revente"]))
     if "verif" in a:
         lignes.append(verification.mention(a["verif"]))
     lignes += [p["url"], "_Verifie le prix, le vendeur et le stock sur la fiche avant d'acheter._"]
@@ -516,9 +537,11 @@ def main():
                 continue
             ref = reference(con, src["site"], p["ref"]) or p.get("ref_hist")
             seuil = SEUIL if (src.get("mode") != "baisse" and est_composant_pc(p["titre"])) else SEUIL_AUTRES
-            if ref and p["prix"] <= ref * (1 - seuil):
+            est = revente.estimer(p["titre"], p["prix"], ref) if ref else None
+            pc = src.get("mode") != "baisse" and est_composant_pc(p["titre"])
+            if ref and (p["prix"] <= ref * (1 - seuil) or (est and not pc)):
                 alertes.append({"type": "BAISSE", "site": src["site"], "produit": p, "ref": ref,
-                                "baisse": (1 - p["prix"] / ref) * 100, "src": src})
+                                "baisse": (1 - p["prix"] / ref) * 100, "src": src, "revente": est})
             else:
                 c = cible_atteinte(fam, p)
                 if c:
@@ -579,15 +602,15 @@ def main():
 
     if args.dry_run:
         print("\n=== SIMULATION : rien n'est enregistre ni envoye ===")
-        for m in messages:
-            print("\n" + m)
+        for i, m in enumerate(messages):
+            print(f"\n[salon {salon(envois[i][0][0]) if i < len(envois) else 'general'}]\n" + m)
         if not messages:
             print("Aucune alerte.")
         return 0
 
     url = webhook() if messages else None
     for groupe, m in envois:
-        envoyer(m, url)
+        envoyer(m, webhook(salon(groupe[0])))
         for a in groupe:
             vus[a["site"] + "|" + a["produit"]["ref"]] = {"prix": a["produit"]["prix"], "ts": maintenant}
             journal.noter("scanner:" + a["site"], a["type"], a["produit"]["url"], a["produit"]["titre"],
