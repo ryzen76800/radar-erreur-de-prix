@@ -29,7 +29,9 @@ docker exec "$CONTENEUR" sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysqldump -upri
     | gzip -6 > "$SQL.tmp" || alerte "mysqldump a echoue."
 gzip -t "$SQL.tmp" || alerte "archive PriceBuddy corrompue."
 zcat "$SQL.tmp" | tail -n 1 | grep -q 'Dump completed' || alerte "export PriceBuddy incomplet."
-zcat "$SQL.tmp" | grep -q 'CREATE TABLE `prices`' || alerte "table des prix absente de l'export."
+# grep -c lit tout le flux (grep -q s'arreterait tot et casserait le tube avec pipefail)
+NB=$(zcat "$SQL.tmp" | grep -c -e 'CREATE TABLE `prices`' -e 'INSERT INTO `prices`') || true
+[ "${NB:-0}" -ge 2 ] || alerte "table des prix absente ou vide dans l'export."
 mv "$SQL.tmp" "$SQL"
 
 # 2) Scanner de categories
