@@ -273,8 +273,31 @@ class SeuilsTests(unittest.TestCase):
 
     def test_reste_a_80(self):
         self.assertEqual(radar.candidate(item('PC portable gamer RTX 5070 à 700€ au lieu de 1400€'), NOW)[1], 'sous_le_seuil')
-        self.assertEqual(radar.candidate(item('Console PS5 Pro à 300€ au lieu de 799€'), NOW)[1], 'sous_le_seuil')
+        self.assertEqual(radar.candidate(item('Console PS5 Pro à 500€ au lieu de 799€'), NOW)[1], 'sous_le_seuil')
         self.assertEqual(radar.candidate(item('Console PS5 Pro à 150€ au lieu de 799€'), NOW)[1], 'retenu')
+
+
+class ReventeTests(unittest.TestCase):
+    def test_portable_1500_a_500_part_en_revente(self):
+        deal, raison = radar.candidate(item('PC portable Asus Vivobook 16 à 500€ au lieu de 1500€'), NOW)
+        self.assertEqual(raison, 'retenu')
+        self.assertGreaterEqual(deal['revente']['marge'], 150)
+        self.assertEqual(radar.salon(deal), 'revente')
+        self.assertIn('marge nette', radar.alert_text(deal))
+
+    def test_ps5_pro_a_300_revente(self):
+        deal, raison = radar.candidate(item('Console PS5 Pro à 300€ au lieu de 799€'), NOW)
+        self.assertEqual((raison, radar.salon(deal)), ('retenu', 'revente'))
+
+    def test_marge_trop_faible(self):
+        self.assertEqual(radar.candidate(item('PC portable gamer RTX 5070 à 700€ au lieu de 1400€'), NOW)[1], 'sous_le_seuil')
+
+    def test_pourcentage_seul_ne_suffit_pas(self):
+        self.assertEqual(radar.candidate(item('PC portable Asus Vivobook à 500€ -67%'), NOW)[1], 'sous_le_seuil')
+
+    def test_composant_pc_va_dans_salon_pc(self):
+        deal, _ = radar.candidate(item('Carte graphique RTX 5070 Ti à 499€ au lieu de 999€'), NOW)
+        self.assertEqual(radar.salon(deal), 'pc')
 
 
 class SanteTests(unittest.TestCase):

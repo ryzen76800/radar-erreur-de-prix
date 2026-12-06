@@ -20,6 +20,8 @@ from urllib.robotparser import RobotFileParser
 import xml.etree.ElementTree as ET
 from zoneinfo import ZoneInfo
 
+import revente
+
 # Nouveautes et informatique en premier : une erreur de prix y apparait avant d'etre populaire.
 FEEDS = ['https://www.dealabs.com/rss/groupe/informatique', 'https://www.dealabs.com/rss/tous',
          'https://www.dealabs.com/rss/hot.xml', 'https://www.mydealz.de/rss/hot']
@@ -344,12 +346,14 @@ def candidate(item, now, prices_override=None):
         return None, 'prix_ou_reference_absent'
     price, reference, discount = prices
     seuil = MIN_DISCOUNT if est_composant_pc(title) else MIN_DISCOUNT_AUTRES
-    if price < MIN_PRICE or discount < seuil:
+    # Opportunite de revente : seulement avec un vrai prix de reference (jamais deduit d'un %).
+    est = revente.estimer(title, price, reference) if reference is not None else None
+    if price < MIN_PRICE or (discount < seuil and not est):
         return None, 'sous_le_seuil'
     if keyword(normalized(title), GAMING) and price < MIN_PRICE_GAMING:
         return None, 'prix_trop_faible'
     return {'title': title, 'url': 'https://www.' + host + u.path,
-            'price': price, 'reference': reference, 'discount': discount}, 'retenu'
+            'price': price, 'reference': reference, 'discount': discount, 'revente': est}, 'retenu'
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -427,12 +431,22 @@ def alert_text(deal):
     host = (urlsplit(deal['url']).hostname or '').removeprefix('www.')
     origin = SITES[host][0]
     foreign = '\nOffre étrangère : livraison en France, frais et clavier AZERTY/QWERTZ à vérifier.' if host != 'dealabs.com' else ''
-    return (f"🔎 **Réduction annoncée : −{deal['discount']:.1f} % — à vérifier**\n"
+    entete = (f"💰 **Opportunité de revente : −{deal['discount']:.1f} %**"
+              if deal.get('revente') and deal['discount'] < MIN_DISCOUNT_AUTRES and not est_composant_pc(deal['title'])
+              else f"🔎 **Réduction annoncée : −{deal['discount']:.1f} % — à vérifier**")
+    marge = ('\n' + revente.texte(deal['revente'])) if deal.get('revente') else ''
+    return (f"{entete}\n"
             f"{title}\nSource : {origin}{foreign}\n**Prix annoncé : {deal['price']:.2f} €**\n"
             f"Référence : {ref}\n{deal['url']}\n"
             'Livraison, stock, état et vendeur à confirmer sur la fiche. '
-            'Prix habituel non vérifié ; marge de revente non évaluée. '
-            'Une erreur de prix n’est pas confirmée.')
+            'Prix habituel non vérifié. Une erreur de prix n’est pas confirmée.' + marge)
+
+
+def salon(deal):
+    """pc : composants de la config et prix cibles ; revente : marge estimee ; general : le reste."""
+    if deal.get('cible') or est_composant_pc(deal['title']):
+        return 'pc'
+    return 'revente' if deal.get('revente') else 'general'
 
 
 def already_sent(deal, seen):
@@ -477,6 +491,10 @@ def run(dry_run=False, status=False, state_path=Path('data/state.json')):
     webhook = os.environ.get('DISCORD_WEBHOOK_URL', '').strip()
     if not dry_run and not webhook:
         raise ValueError('Le secret DISCORD_WEBHOOK_URL est absent')
+    # Salons facultatifs : sans secret dedie, tout part dans le salon principal.
+    webhooks = {'general': webhook,
+                'pc': os.environ.get('DISCORD_WEBHOOK_PC', '').strip() or webhook,
+                'revente': os.environ.get('DISCORD_WEBHOOK_REVENTE', '').strip() or webhook}
     stats = Counter()
     errors, deals = [], {}
     diagnostic_count = 0
@@ -572,6 +590,7 @@ def run(dry_run=False, status=False, state_path=Path('data/state.json')):
     if dry_run:
         print(summary)
         for deal in deals.values():
+            print(f'[salon {salon(deal)}]')
             print(alert_text(deal))
         return 2 if unhealthy else 0
     if due:
@@ -582,7 +601,7 @@ def run(dry_run=False, status=False, state_path=Path('data/state.json')):
     for deal in sorted(deals.values(), key=lambda x: x['discount'], reverse=True):
         if already_sent(deal, seen) or sent >= MAX_ALERTS:
             continue
-        send_discord(alert_text(deal), webhook)
+        send_discord(alert_text(deal), webhooks[salon(deal)])
         seen[deal['url']] = {'price': str(deal['price']), 'sent_at': now}
         save_state(state_path, state)
         sent += 1

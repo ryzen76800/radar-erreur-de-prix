@@ -14,7 +14,7 @@ on:
         default: false
   push:
     branches: [main]
-    paths: ['.github/workflows/radar.yml', 'radar.py', 'veille_vps.py']
+    paths: ['.github/workflows/radar.yml', 'radar.py', 'veille_vps.py', 'revente.py']
 permissions:
   contents: write
   actions: read
@@ -37,6 +37,8 @@ jobs:
       - name: Contrôler les sources et envoyer les alertes
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          DISCORD_WEBHOOK_PC: ${{ secrets.DISCORD_WEBHOOK_PC }}
+          DISCORD_WEBHOOK_REVENTE: ${{ secrets.DISCORD_WEBHOOK_REVENTE }}
           RADAR_STATUS: ${{ inputs.status == true }}
         shell: bash
         run: |
