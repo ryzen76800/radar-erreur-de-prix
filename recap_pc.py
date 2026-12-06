@@ -21,6 +21,7 @@ from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 import detecteur as d
+import journal
 import scanner_categories as s
 
 ROOT = Path(__file__).resolve().parent
@@ -145,6 +146,10 @@ def construire(offres, precedent):
         lignes.append(verdict)
     else:
         lignes += ["", "Total non calculable : un composant n'a aucune offre en stock."]
+    stats = journal.semaine()
+    if stats and stats[0]:
+        lignes.append(f"🔔 Alertes envoyees cette semaine : **{stats[0]}** ({stats[1]} baisse(s), "
+                      f"{stats[2]} prix cible(s), dont {stats[3]} prix confirme(s) sur la fiche)")
     lignes.append("_Prix en stock, vendus par le marchand. SSD de 2 To deja possede._")
     return "\n".join(lignes), memo
 

@@ -17,6 +17,9 @@ import argparse, html, json, os, re, sqlite3, statistics, sys, time, unicodedata
 import urllib.error, urllib.request, urllib.robotparser
 from pathlib import Path
 
+import journal
+import verification
+
 ROOT = Path(__file__).resolve().parent
 DB = ROOT / "data" / "scanner.db"
 STATE = ROOT / "data" / "scanner_state.json"
@@ -438,6 +441,8 @@ def texte_alerte(a):
     lignes = [entete, f"**{p['titre'][:200]}**", f"Prix : **{eur(p['prix'])}**"]
     if a.get("ref"):
         lignes.append(f"Reference (prix median recent) : {eur(a['ref'])} (−{(1 - p['prix'] / a['ref']) * 100:.0f} %)")
+    if "verif" in a:
+        lignes.append(verification.mention(a["verif"]))
     lignes += [p["url"], "_Verifie le prix, le vendeur et le stock sur la fiche avant d'acheter._"]
     return "\n".join(lignes)
 
@@ -513,7 +518,7 @@ def main():
             seuil = SEUIL if (src.get("mode") != "baisse" and est_composant_pc(p["titre"])) else SEUIL_AUTRES
             if ref and p["prix"] <= ref * (1 - seuil):
                 alertes.append({"type": "BAISSE", "site": src["site"], "produit": p, "ref": ref,
-                                "baisse": (1 - p["prix"] / ref) * 100})
+                                "baisse": (1 - p["prix"] / ref) * 100, "src": src})
             else:
                 c = cible_atteinte(fam, p)
                 if c:
@@ -534,7 +539,31 @@ def main():
         prec = vus.get(cle)
         if prec and maintenant - prec["ts"] < 7 * 86400 and a["produit"]["prix"] > prec["prix"] * 0.97:
             continue
+        if journal.deja_envoye(a["produit"]["url"], a["produit"]["prix"]):
+            print(f"Deja signale par une autre source : {a['produit']['titre'][:60]}")
+            continue
         a_envoyer.append(a)
+
+    # Double verification des baisses (les erreurs de prix sont rares, les erreurs de lecture non).
+    relus = {}
+    for a in [a for a in a_envoyer if a["type"] == "BAISSE"][:MAX_ALERTES]:
+        p = a["produit"]
+        a["verif"] = verification.prix_sur_fiche(p["url"], p["prix"])
+        if a["verif"] is True:
+            continue
+        # Fiche muette ou illisible : on relit la page d'origine pour ecarter un affichage passager.
+        src = a["src"]
+        if src["url"] not in relus:
+            time.sleep(PAUSE)
+            try:
+                relus[src["url"]] = {q["ref"]: q for q in LECTEURS[src["lecteur"]](telecharger(src["url"]), src["base"])}
+            except Exception:
+                relus[src["url"]] = None
+        page2 = relus[src["url"]]
+        q = page2.get(p["ref"]) if page2 is not None else None
+        if page2 is not None and (q is None or not en_stock(q) or abs(q["prix"] - p["prix"]) > p["prix"] * 0.02):
+            print(f"Baisse non confirmee a la relecture, ignoree : {p['titre'][:60]} ({p['prix']} EUR)")
+            a_envoyer.remove(a)
 
     # Baisses : un message par produit (rares). Cibles : un seul message par type,
     # avec les 3 offres les moins cheres, pour ne pas inonder Discord.
@@ -561,6 +590,8 @@ def main():
         envoyer(m, url)
         for a in groupe:
             vus[a["site"] + "|" + a["produit"]["ref"]] = {"prix": a["produit"]["prix"], "ts": maintenant}
+            journal.noter("scanner:" + a["site"], a["type"], a["produit"]["url"], a["produit"]["titre"],
+                          a["produit"]["prix"], a.get("ref"), a.get("verif"))
         time.sleep(1)
     for m in messages[len(envois):]:
         envoyer(m, url)

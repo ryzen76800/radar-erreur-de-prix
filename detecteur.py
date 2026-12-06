@@ -31,6 +31,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import journal
+import verification
+
 ROOT = Path(__file__).resolve().parent
 STATE = ROOT / "data" / "detecteur_state.json"
 CIBLES = ROOT / "cibles.json"
@@ -211,6 +214,8 @@ def texte_alerte(a):
         lignes.append(txt)
     if a["type"] == "BAISSE" and a["prix"] < a["ref"] * 0.05:
         lignes.append("⚠️ Prix tres bas : verifie qu'il ne s'agit pas d'une erreur de lecture.")
+    if "verif" in a:
+        lignes.append(verification.mention(a["verif"]))
     lignes.append(f"Disponibilite : {dispo} · releve a {heure:%H:%M}")
     lignes.append(a["url"])
     lignes.append("_Verifie le prix, le vendeur et le stock sur la fiche avant d'acheter._")
@@ -259,7 +264,11 @@ def main():
     print(f"Produits : {len(actuels)} | releves < {FRAICHEUR_H} h : {frais} | avec reference : {avec_ref} | "
           f"cibles : {len(cibles)} | alertes candidates : {len(alertes)}")
 
-    a_envoyer = [a for a in alertes if not deja_signale(a, etat, maintenant)][:MAX_ALERTES]
+    a_envoyer = [a for a in alertes if not deja_signale(a, etat, maintenant)
+                 and not journal.deja_envoye(a["url"], a["prix"])][:MAX_ALERTES]
+    for a in a_envoyer:
+        if a["type"] == "BAISSE":
+            a["verif"] = verification.prix_sur_fiche(a["url"], a["prix"])
     messages = [texte_alerte(a) for a in a_envoyer]
 
     # Surveillance : PriceBuddy ne releve plus rien.
@@ -289,6 +298,7 @@ def main():
     for a, m in zip(a_envoyer, messages):
         envoyer(m, url)
         etat.setdefault("alertes", {})[str(a["url_id"])] = {"prix": a["prix"], "ts": maintenant}
+        journal.noter("pricebuddy", a["type"], a["url"], a["titre"], a["prix"], a.get("ref"), a.get("verif"))
         sauver_etat(etat)
         time.sleep(1)
     for m in messages[len(a_envoyer):]:

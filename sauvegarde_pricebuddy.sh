@@ -34,10 +34,11 @@ NB=$(zcat "$SQL.tmp" | grep -c -e 'CREATE TABLE `prices`' -e 'INSERT INTO `price
 [ "${NB:-0}" -ge 2 ] || alerte "table des prix absente ou vide dans l'export."
 mv "$SQL.tmp" "$SQL"
 
-# 2) Scanner de categories
-if [ -f "$PROJET/data/scanner.db" ]; then
-    LITE="$DEST/scanner_$JOUR.db"
-    python3 - "$PROJET/data/scanner.db" "$LITE.tmp" <<'PY' || alerte "copie du scanner impossible."
+# 2) Bases SQLite : scanner de categories et journal des alertes
+for NOM in scanner alertes; do
+  if [ -f "$PROJET/data/$NOM.db" ]; then
+    LITE="$DEST/${NOM}_$JOUR.db"
+    python3 - "$PROJET/data/$NOM.db" "$LITE.tmp" <<'PY' || alerte "copie de $NOM.db impossible."
 import sqlite3, sys
 src = sqlite3.connect(sys.argv[1]); dst = sqlite3.connect(sys.argv[2])
 src.backup(dst)
@@ -46,10 +47,11 @@ src.close(); dst.close()
 sys.exit(0 if ok == "ok" else 1)
 PY
     gzip -6 "$LITE.tmp" && mv "$LITE.tmp.gz" "$LITE.gz"
-fi
+  fi
+done
 
 # 3) Rotation : uniquement nos fichiers, uniquement apres une sauvegarde validee
-find "$DEST" -maxdepth 1 -type f \( -name 'pricebuddy_*.sql.gz' -o -name 'scanner_*.db.gz' \) \
+find "$DEST" -maxdepth 1 -type f \( -name 'pricebuddy_*.sql.gz' -o -name 'scanner_*.db.gz' -o -name 'alertes_*.db.gz' \) \
     -mtime +"$GARDER_JOURS" -delete
 find "$DEST" -maxdepth 1 -type f -name '*.tmp*' -mmin +120 -delete
 
