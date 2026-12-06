@@ -1,0 +1,10 @@
+[Unit]
+Description=Radar - sauvegarde des bases chaque nuit
+
+[Timer]
+OnCalendar=*-*-* 03:41:00 Europe/Paris
+Persistent=true
+Unit=radar-sauvegarde.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,11 @@
+[Unit]
+Description=Radar - sauvegarde quotidienne des bases (PriceBuddy + scanner)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/ubuntu/radar-erreur-de-prix
+ExecStart=/home/ubuntu/radar-erreur-de-prix/sauvegarde_pricebuddy.sh
+TimeoutStartSec=900
+Nice=10
