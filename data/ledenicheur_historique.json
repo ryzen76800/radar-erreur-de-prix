@@ -1832,17 +1832,17 @@
  "LD13838474": {
   "ref_hist": null,
   "marchand": "",
-  "ts": 1796531820.550764
+  "ts": 1796620026.579254
  },
  "LD15265785": {
   "ref_hist": null,
   "marchand": "",
-  "ts": 1796531825.896706
+  "ts": 1796620031.9337683
  },
  "LD15106066": {
-  "ref_hist": 113.58500000000001,
-  "marchand": "4 offres, moins cher chez Cdiscount Marketplace",
-  "ts": 1796531831.228926
+  "ref_hist": 113.33,
+  "marchand": "5 offres, moins cher chez Cdiscount Marketplace",
+  "ts": 1796620037.3151975
  },
  "LD12498244": {
   "ref_hist": null,
@@ -1903,5 +1903,10 @@
   "ref_hist": null,
   "marchand": "",
   "ts": 1796592992.2292027
+ },
+ "LD15629632": {
+  "ref_hist": 175.445,
+  "marchand": "13 offres",
+  "ts": 1796619979.303037
  }
 }
