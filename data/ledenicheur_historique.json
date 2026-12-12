@@ -1,58 +1,58 @@
 {
  "LD14364979": {
-  "ref_hist": 1026.415,
-  "marchand": "15 offres",
-  "ts": 1797001569.1786475
+  "ref_hist": 1026.43,
+  "marchand": "16 offres",
+  "ts": 1797089769.8848727
  },
  "LD14495834": {
   "ref_hist": 890.0,
   "marchand": "11 offres, moins cher chez Alternate",
-  "ts": 1797001574.6827905
+  "ts": 1797089775.526223
  },
  "LD14365224": {
   "ref_hist": 1349.99,
   "marchand": "14 offres, moins cher chez Alternate",
-  "ts": 1797001580.0725174
+  "ts": 1797089780.8902066
  },
  "LD15099957": {
   "ref_hist": 1499.99,
   "marchand": "9 offres, moins cher chez Materiel.net",
-  "ts": 1797003362.962377
+  "ts": 1797091561.0353327
  },
  "LD14365077": {
   "ref_hist": 1299.99,
-  "marchand": "10 offres",
-  "ts": 1797003368.3000755
+  "marchand": "8 offres",
+  "ts": 1797091566.3507135
  },
  "LD13321219": {
   "ref_hist": 529.0,
-  "marchand": "10 offres, moins cher chez Kaufland Marketplace",
-  "ts": 1797001591.3118608
+  "marchand": "11 offres, moins cher chez 1FODISCOUNT",
+  "ts": 1797089792.3165994
  },
  "LD7130725": {
-  "ref_hist": 583.475,
+  "ref_hist": 593.0,
   "marchand": "4 offres, moins cher chez TopBiz",
-  "ts": 1797001596.8480728
+  "ts": 1797089797.7240036
  },
  "LD13083832": {
   "ref_hist": 511.8,
   "marchand": "13 offres, moins cher chez Alternate",
-  "ts": 1797001602.2832618
+  "ts": 1797089803.1154156
  },
  "LD13083459": {
-  "ref_hist": 2277.37,
-  "marchand": "5 offres, moins cher chez Fnac Marketplace",
-  "ts": 1797003385.0268998
+  "ref_hist": 2233.14,
+  "marchand": "4 offres, moins cher chez Kaufland Marketplace",
+  "ts": 1797091583.171881
  },
  "LD14664752": {
   "ref_hist": 498.0,
   "marchand": "8 offres, moins cher chez Alternate",
-  "ts": 1797003390.3859634
+  "ts": 1797091588.5250375
  },
  "LD14614924": {
   "ref_hist": 1396.255,
-  "marchand": "8 offres, moins cher chez Grosbill",
-  "ts": 1797003373.6733644
+  "marchand": "8 offres, moins cher chez Joybuy",
+  "ts": 1797091571.7591136
  },
  "LD14509283": {
   "ref_hist": 1015.81,
@@ -65,9 +65,9 @@
   "ts": 1797005174.80774
  },
  "LD13686919": {
-  "ref_hist": 564.165,
-  "marchand": "8 offres",
-  "ts": 1797003395.7563813
+  "ref_hist": 565.51,
+  "marchand": "7 offres",
+  "ts": 1797091594.013035
  },
  "LD13083153": {
   "ref_hist": 601.0,
@@ -82,137 +82,137 @@
  "LD8053700": {
   "ref_hist": 289.0,
   "marchand": "21 offres",
-  "ts": 1797001613.6387656
+  "ts": 1797089814.3693035
  },
  "LD13951156": {
-  "ref_hist": 387.96500000000003,
+  "ref_hist": 389.0,
   "marchand": "21 offres, moins cher chez AliExpress",
-  "ts": 1797001618.940351
+  "ts": 1797089819.834633
  },
  "LD8053713": {
-  "ref_hist": 271.72,
-  "marchand": "12 offres, moins cher chez AliExpress",
-  "ts": 1797001624.330331
+  "ref_hist": 271.97,
+  "marchand": "11 offres, moins cher chez AliExpress",
+  "ts": 1797089825.4822717
  },
  "LD14363539": {
   "ref_hist": 199.05,
-  "marchand": "16 offres",
-  "ts": 1797001635.560214
+  "marchand": "16 offres, moins cher chez Cdiscount",
+  "ts": 1797089836.8457248
  },
  "LD14363553": {
-  "ref_hist": 198.29500000000002,
+  "ref_hist": 198.935,
   "marchand": "16 offres, moins cher chez Cdiscount",
-  "ts": 1797001641.0045016
+  "ts": 1797089842.1890717
  },
  "LD14814866": {
   "ref_hist": 186.96,
-  "marchand": "9 offres, moins cher chez TopAchat",
-  "ts": 1797001646.4314375
+  "marchand": "7 offres, moins cher chez TopAchat",
+  "ts": 1797089847.55451
  },
  "LD12406015": {
   "ref_hist": 649.99,
-  "marchand": "8 offres, moins cher chez eBay",
-  "ts": 1797001657.7759283
+  "marchand": "9 offres, moins cher chez eBay",
+  "ts": 1797089858.8553145
  },
  "LD15705226": {
-  "ref_hist": 746.99,
-  "marchand": "6 offres, moins cher chez Kaufland Marketplace",
-  "ts": 1797001663.153431
+  "ref_hist": 689.925,
+  "marchand": "7 offres, moins cher chez Electro Depot",
+  "ts": 1797089864.2302022
  },
  "LD13101596": {
   "ref_hist": 429.0,
   "marchand": "21 offres, moins cher chez Joybuy",
-  "ts": 1797001668.6796584
+  "ts": 1797089869.5967002
  },
  "LD5334714": {
   "ref_hist": null,
   "marchand": "",
-  "ts": 1797003462.7308946
+  "ts": 1797091661.040231
  },
  "LD7009413": {
   "ref_hist": null,
   "marchand": "",
-  "ts": 1797003468.107726
+  "ts": 1797091666.4426258
  },
  "LD17226618": {
   "ref_hist": null,
   "marchand": "",
-  "ts": 1797003473.4393654
+  "ts": 1797091671.938629
  },
  "LD18712727": {
-  "ref_hist": 507.34,
-  "marchand": "4 offres",
-  "ts": 1797001703.38398
+  "ref_hist": 489.04499999999996,
+  "marchand": "5 offres",
+  "ts": 1797089903.205984
  },
  "LD15582040": {
   "ref_hist": 386.85,
   "marchand": "11 offres",
-  "ts": 1797001708.742334
+  "ts": 1797089908.6672359
  },
  "LD15883523": {
   "ref_hist": 358.6,
-  "marchand": "9 offres, moins cher chez Cdiscount Marketplace",
-  "ts": 1797001714.0755177
+  "marchand": "8 offres, moins cher chez Cdiscount Marketplace",
+  "ts": 1797089914.0366514
  },
  "LD20995157": {
-  "ref_hist": 196.92000000000002,
+  "ref_hist": 198.99,
   "marchand": "4 offres",
-  "ts": 1797001725.4929147
+  "ts": 1797089925.565856
  },
  "LD10860312": {
   "ref_hist": null,
   "marchand": "",
-  "ts": 1797001731.089464
+  "ts": 1797089930.9734385
  },
  "LD10893836": {
-  "ref_hist": 145.76999999999998,
-  "marchand": "13 offres, moins cher chez Joybuy",
-  "ts": 1797001736.4688406
+  "ref_hist": 145.79,
+  "marchand": "13 offres, moins cher chez Cdiscount Marketplace",
+  "ts": 1797089936.3172002
  },
  "LD15110062": {
   "ref_hist": null,
   "marchand": "",
-  "ts": 1797001747.8738384
+  "ts": 1797089947.6966958
  },
  "LD10446633": {
   "ref_hist": null,
   "marchand": "",
-  "ts": 1797001753.363218
+  "ts": 1797089953.102482
  },
  "LD16165366": {
   "ref_hist": null,
   "marchand": "",
-  "ts": 1797001758.761401
+  "ts": 1797089958.476955
  },
  "LD15829127": {
   "ref_hist": 1371.9,
-  "marchand": "4 offres, moins cher chez Kaufland Marketplace",
-  "ts": 1797001770.3279035
+  "marchand": "3 offres, moins cher chez Kaufland Marketplace",
+  "ts": 1797089969.9995995
  },
  "LD16293794": {
   "ref_hist": 1649.9,
-  "marchand": "2 offres, moins cher chez Fnac Marketplace",
-  "ts": 1797001775.7326841
+  "marchand": "1 offres, moins cher chez Rue du Commerce Marketplace",
+  "ts": 1797089975.8335035
  },
  "LD15829111": {
   "ref_hist": 690.9,
   "marchand": "4 offres, moins cher chez Rue du Commerce Marketplace",
-  "ts": 1797001781.1178348
+  "ts": 1797089981.2593236
  },
  "LD14498453": {
   "ref_hist": null,
   "marchand": "",
-  "ts": 1797001792.4413624
+  "ts": 1797089992.6862423
  },
  "LD15795942": {
   "ref_hist": null,
   "marchand": "",
-  "ts": 1797001797.9726777
+  "ts": 1797089998.0650387
  },
  "LD16249681": {
   "ref_hist": null,
   "marchand": "",
-  "ts": 1797001803.591615
+  "ts": 1797090003.5692453
  },
  "LD14495847": {
   "ref_hist": 1058.4450000000002,
@@ -226,8 +226,8 @@
  },
  "LD14497700": {
   "ref_hist": 1085.95,
-  "marchand": "12 offres, moins cher chez Alternate",
-  "ts": 1796981769.3528
+  "marchand": "11 offres, moins cher chez Alternate",
+  "ts": 1797069966.949596
  },
  "LD16393688": {
   "ref_hist": 310.29999999999995,
@@ -246,38 +246,38 @@
  },
  "LD13963569": {
   "ref_hist": 392.0,
-  "marchand": "9 offres, moins cher chez Kaufland Marketplace",
-  "ts": 1797003407.1699636
+  "marchand": "10 offres, moins cher chez Kaufland Marketplace",
+  "ts": 1797091605.2446725
  },
  "LD14022090": {
   "ref_hist": 203.78,
   "marchand": "14 offres",
-  "ts": 1797003418.4775934
+  "ts": 1797091616.3349643
  },
  "LD14022375": {
   "ref_hist": 185.99,
   "marchand": "14 offres",
-  "ts": 1797003423.9104514
+  "ts": 1797091621.820516
  },
  "LD14363524": {
   "ref_hist": 160.945,
   "marchand": "11 offres, moins cher chez TopAchat",
-  "ts": 1797003429.2868352
+  "ts": 1797091627.3279974
  },
  "LD5404790": {
-  "ref_hist": 1008.5450000000001,
-  "marchand": "4 offres, moins cher chez Kaufland Marketplace",
-  "ts": 1797003440.4266255
+  "ref_hist": 1010.12,
+  "marchand": "5 offres, moins cher chez Cdiscount Marketplace",
+  "ts": 1797091638.706304
  },
  "LD13395263": {
   "ref_hist": 1295.0,
-  "marchand": "6 offres, moins cher chez Kaufland Marketplace",
-  "ts": 1797003445.8990417
+  "marchand": "7 offres",
+  "ts": 1797091644.2036116
  },
  "LD5513058": {
   "ref_hist": 498.0,
-  "marchand": "11 offres, moins cher chez Cdiscount",
-  "ts": 1797003451.3400369
+  "marchand": "10 offres, moins cher chez Kaufland Marketplace",
+  "ts": 1797091649.6139097
  },
  "LD14576346": {
   "ref_hist": null,
@@ -295,79 +295,79 @@
   "ts": 1797005275.5229626
  },
  "LD15907661": {
-  "ref_hist": 349.92499999999995,
-  "marchand": "6 offres",
-  "ts": 1797003484.6338372
+  "ref_hist": 349.95,
+  "marchand": "6 offres, moins cher chez MSI",
+  "ts": 1797091683.0381598
  },
  "LD16229966": {
   "ref_hist": 459.99,
   "marchand": "7 offres, moins cher chez TopAchat",
-  "ts": 1797003490.315921
+  "ts": 1797091688.4278717
  },
  "LD15103686": {
   "ref_hist": 119.9,
-  "marchand": "15 offres",
-  "ts": 1797003495.707134
+  "marchand": "13 offres",
+  "ts": 1797091694.1115334
  },
  "LD14071439": {
   "ref_hist": null,
   "marchand": "",
-  "ts": 1797003506.997445
+  "ts": 1797091705.510721
  },
  "LD14298827": {
   "ref_hist": null,
   "marchand": "",
-  "ts": 1797003512.5179675
+  "ts": 1797091710.9351509
  },
  "LD16269572": {
   "ref_hist": null,
   "marchand": "",
-  "ts": 1797003517.883083
+  "ts": 1797091716.3857818
  },
  "LD13947588": {
   "ref_hist": null,
   "marchand": "",
-  "ts": 1797003529.157027
+  "ts": 1797091728.038769
  },
  "LD7256651": {
   "ref_hist": null,
   "marchand": "",
-  "ts": 1797003534.5723069
+  "ts": 1797091733.4969273
  },
  "LD13660167": {
   "ref_hist": null,
   "marchand": "",
-  "ts": 1797003540.457036
+  "ts": 1797091739.097975
  },
  "LD13754420": {
   "ref_hist": null,
   "marchand": "2 offres, moins cher chez Kaufland Marketplace",
-  "ts": 1797003551.79309
+  "ts": 1797091750.3857703
  },
  "LD17016037": {
-  "ref_hist": 1467.0,
-  "marchand": "4 offres, moins cher chez Cdiscount",
-  "ts": 1797003557.3320181
+  "ref_hist": 1455.0,
+  "marchand": "5 offres, moins cher chez Alternate",
+  "ts": 1797091756.0260615
  },
  "LD13754437": {
   "ref_hist": 843.9,
-  "marchand": "2 offres, moins cher chez Kaufland Marketplace",
-  "ts": 1797003562.8220356
+  "marchand": "1 offres, moins cher chez Kaufland Marketplace",
+  "ts": 1797091761.432746
  },
  "LD14849127": {
   "ref_hist": null,
   "marchand": "",
-  "ts": 1797003574.260008
+  "ts": 1797091773.053548
  },
  "LD14575169": {
   "ref_hist": null,
   "marchand": "",
-  "ts": 1797003579.7598355
+  "ts": 1797091778.5228002
  },
  "LD15364002": {
   "ref_hist": null,
   "marchand": "",
-  "ts": 1797003585.2617538
+  "ts": 1797091784.0841436
  },
  "LD14840418": {
   "ref_hist": 627.06,
@@ -1472,7 +1472,7 @@
  "LD15508675": {
   "ref_hist": null,
   "marchand": "",
-  "ts": 1796987198.1054192
+  "ts": 1797075404.8416722
  },
  "LD20452111": {
   "ref_hist": 49.99,
@@ -1587,7 +1587,7 @@
  "LD15731364": {
   "ref_hist": 93.0,
   "marchand": "23 offres, moins cher chez TopAchat",
-  "ts": 1796983618.2370057
+  "ts": 1797070028.8410954
  },
  "LD13139047": {
   "ref_hist": 181.19,
@@ -1642,7 +1642,7 @@
  "LD16996687": {
   "ref_hist": 386.26,
   "marchand": "5 offres, moins cher chez AliExpress",
-  "ts": 1796983658.375168
+  "ts": 1797071827.844896
  },
  "LD14849126": {
   "ref_hist": null,
@@ -1812,7 +1812,7 @@
  "LD16774286": {
   "ref_hist": null,
   "marchand": "4 offres",
-  "ts": 1796983652.4884574
+  "ts": 1797071822.2619123
  },
  "LD13995946": {
   "ref_hist": null,
@@ -1910,44 +1910,44 @@
   "ts": 1796796385.8201451
  },
  "LD13381056": {
-  "ref_hist": 12579.17,
-  "marchand": "4 offres, moins cher chez Hello Edge",
-  "ts": 1796981780.7335439
+  "ref_hist": 12979.61,
+  "marchand": "3 offres, moins cher chez Hello Edge",
+  "ts": 1797069977.9338667
  },
  "LD14575022": {
-  "ref_hist": 1388.5,
-  "marchand": "2 offres",
-  "ts": 1796992568.9674816
+  "ref_hist": 1392.0,
+  "marchand": "4 offres",
+  "ts": 1797080766.4680855
  },
  "LD23443816": {
   "ref_hist": 44.19,
-  "marchand": "4 offres",
-  "ts": 1796992616.085456
+  "marchand": "3 offres",
+  "ts": 1797080813.123715
  },
  "LD13644258": {
   "ref_hist": null,
   "marchand": "",
-  "ts": 1796992627.37111
+  "ts": 1797080824.5347352
  },
  "LD13619075": {
   "ref_hist": null,
   "marchand": "",
-  "ts": 1796992632.739297
+  "ts": 1797080829.920198
  },
  "LD23670870": {
   "ref_hist": null,
   "marchand": "1 offres",
-  "ts": 1796992643.8438094
+  "ts": 1797080841.2375925
  },
  "LD17016038": {
   "ref_hist": 1899.0,
   "marchand": "4 offres, moins cher chez Boulanger",
-  "ts": 1796992649.3514917
+  "ts": 1797080846.6000519
  },
  "LD22033172": {
   "ref_hist": 1799.0,
   "marchand": "13 offres",
-  "ts": 1796992654.7801242
+  "ts": 1797080851.9927382
  },
  "LD9733363": {
   "ref_hist": 358.72,
@@ -1956,82 +1956,82 @@
  },
  "LD16070718": {
   "ref_hist": 1507.9,
-  "marchand": "5 offres, moins cher chez Rue du Commerce Marketplace",
-  "ts": 1796996215.2897282
+  "marchand": "4 offres, moins cher chez Rue du Commerce Marketplace",
+  "ts": 1797082621.31214
  },
  "LD14424860": {
   "ref_hist": null,
   "marchand": "",
-  "ts": 1797001680.354899
+  "ts": 1797089880.9177794
  },
  "LD4599205": {
   "ref_hist": 34.63,
   "marchand": "7 offres",
-  "ts": 1797001686.2271416
+  "ts": 1797089886.4322927
  },
  "LD17173769": {
   "ref_hist": 249.0,
   "marchand": "1 offres, moins cher chez Kaufland Marketplace",
-  "ts": 1797001691.7491417
+  "ts": 1797089891.8740082
  },
  "LD13646857": {
   "ref_hist": 112.08,
-  "marchand": "11 offres",
-  "ts": 1796981827.9862878
+  "marchand": "10 offres",
+  "ts": 1797070057.3562665
  },
  "LD13975323": {
   "ref_hist": null,
   "marchand": "",
-  "ts": 1796981833.3650906
+  "ts": 1797070062.9039898
  },
  "LD16297615": {
-  "ref_hist": 193.1,
+  "ref_hist": 191.69,
   "marchand": "4 offres",
-  "ts": 1796981838.7375295
+  "ts": 1797070068.2082741
  },
  "LD16073436": {
   "ref_hist": 1399.495,
-  "marchand": "5 offres",
-  "ts": 1796981850.4237492
+  "marchand": "4 offres",
+  "ts": 1797070079.5390139
  },
  "LD23379553": {
   "ref_hist": null,
   "marchand": "1 offres",
-  "ts": 1796981856.0582938
+  "ts": 1797070084.9149384
  },
  "LD7021399": {
   "ref_hist": null,
   "marchand": "1 offres, moins cher chez E.Leclerc High-Tech",
-  "ts": 1796981861.3977997
+  "ts": 1797070090.2881303
  },
  "LD14988732": {
   "ref_hist": 1089.99,
   "marchand": "2 offres, moins cher chez Pixmania",
-  "ts": 1796983590.134958
+  "ts": 1797070000.6307344
  },
  "LD14584821": {
   "ref_hist": null,
   "marchand": "9 offres",
-  "ts": 1796983607.1812541
+  "ts": 1797070017.8467174
  },
  "LD5812361": {
   "ref_hist": null,
   "marchand": "4 offres",
-  "ts": 1796983612.7768648
+  "ts": 1797070023.344676
  },
  "LD13558210": {
   "ref_hist": 169.99,
   "marchand": "12 offres, moins cher chez Logitech",
-  "ts": 1796983629.736022
+  "ts": 1797070040.5774984
  },
  "LD23590944": {
-  "ref_hist": 294.05,
+  "ref_hist": 302.75,
   "marchand": "3 offres",
-  "ts": 1796983635.2138555
+  "ts": 1797070045.9612963
  },
  "LD21040999": {
   "ref_hist": null,
   "marchand": "",
-  "ts": 1796987192.6886494
+  "ts": 1797075399.3595102
  }
 }
