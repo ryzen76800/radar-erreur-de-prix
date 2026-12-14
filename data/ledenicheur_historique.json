@@ -1577,7 +1577,7 @@
  "LD16106611": {
   "ref_hist": null,
   "marchand": "",
-  "ts": 1796760411.377047
+  "ts": 1797208607.6835415
  },
  "LD15775340": {
   "ref_hist": 31.57,
@@ -1752,7 +1752,7 @@
  "LD14235383": {
   "ref_hist": null,
   "marchand": "",
-  "ts": 1796409521.3665721
+  "ts": 1797235620.3556206
  },
  "LD13947140": {
   "ref_hist": null,
@@ -1891,8 +1891,8 @@
  },
  "LD21448314": {
   "ref_hist": 84.99,
-  "marchand": "2 offres, moins cher chez Darty Marketplace",
-  "ts": 1796942204.366207
+  "marchand": "2 offres, moins cher chez Carrefour",
+  "ts": 1797210388.5512793
  },
  "LD14576575": {
   "ref_hist": null,
@@ -2088,5 +2088,15 @@
   "ref_hist": 313.175,
   "marchand": "3 offres",
   "ts": 1797201465.65488
+ },
+ "LD16131492": {
+  "ref_hist": 185.99,
+  "marchand": "8 offres",
+  "ts": 1797208597.0112872
+ },
+ "LD16017139": {
+  "ref_hist": 27.61,
+  "marchand": "3 offres, moins cher chez Joybuy",
+  "ts": 1797208602.3294716
  }
 }
