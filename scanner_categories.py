@@ -57,16 +57,6 @@ SOURCES = [
      "url": TA.format("w_cm_am5", "b850")},
     {"site": "LDLC", "lecteur": "ldlc", "base": "https://www.ldlc.com", "famille": "mb",
      "url": LD + "carte-mere/c4293/"},
-    # Decouverte automatique : tous les modeles de la categorie qui correspondent aux cibles.
-    {"site": "LeDenicheur", "lecteur": "ledenicheur_liste", "base": "https://ledenicheur.fr", "famille": "gpu",
-     "url": "https://ledenicheur.fr/c/cartes-graphiques"},
-    # Memoire RAM filtree sur la DDR5 (un seul parametre : autorise par robots.txt).
-    {"site": "LeDenicheur", "lecteur": "ledenicheur_liste", "base": "https://ledenicheur.fr", "famille": "ram",
-     "url": "https://ledenicheur.fr/c/memoire-ram?1171=37753"},
-    {"site": "LeDenicheur", "lecteur": "ledenicheur_liste", "base": "https://ledenicheur.fr", "famille": "cpu",
-     "url": "https://ledenicheur.fr/c/processeurs"},
-    {"site": "LeDenicheur", "lecteur": "ledenicheur_liste", "base": "https://ledenicheur.fr", "famille": "mb",
-     "url": "https://ledenicheur.fr/c/cartes-meres"},
 ]
 
 # Prix cibles (EUR) : (nom, motif dans le titre, prix maximum).
@@ -249,22 +239,16 @@ def enrichir_historique(produits, dry_run=False):
 LECTEURS = {"topachat": lire_topachat, "ldlc": lire_ldlc, "materiel": lire_materiel,
             "ledenicheur": lire_ledenicheur, "ledenicheur_liste": lire_ledenicheur_liste}
 
-# Categories LeDenicheur en mode "grosses affaires" (fichier categories_ledenicheur.json :
-# [{"slug": "consoles", "nom": "Consoles"}, ...]) : tous les produits populaires sont suivis,
-# et seule une chute d'au moins 50 % sous la mediane 90 j declenche une alerte.
-CATEGORIES_LD = ROOT / "categories_ledenicheur.json"
+# Categories LDLC en mode "grosses affaires" (fichier categories_ldlc.json :
+# [{"url": "https://www.ldlc.com/...", "nom": "Consoles"}, ...]) : tous les produits
+# de la categorie sont suivis, et seule une chute d'au moins 80 % sous la mediane 30 j
+# (ou une marge de revente estimee) declenche une alerte.
+# LeDenicheur est protege par Cloudflare (HTTP 403) depuis le 18/12/2026 : sources retirees.
+CATEGORIES_LD = ROOT / "categories_ldlc.json"
 if CATEGORIES_LD.exists():
     for _c in json.loads(CATEGORIES_LD.read_text(encoding="utf-8")):
-        SOURCES.append({"site": "LeDenicheur", "lecteur": "ledenicheur_liste", "base": "https://ledenicheur.fr",
-                        "famille": _c.get("nom", _c["slug"]), "mode": "baisse",
-                        "url": "https://ledenicheur.fr/c/" + _c["slug"]})
-
-# Fiches LeDenicheur suivies (fichier ledenicheur.json : [{"id": 14495834, "famille": "gpu"}, ...]).
-LEDENICHEUR = ROOT / "ledenicheur.json"
-if LEDENICHEUR.exists():
-    for _f in json.loads(LEDENICHEUR.read_text(encoding="utf-8")):
-        SOURCES.append({"site": "LeDenicheur", "lecteur": "ledenicheur", "base": "https://ledenicheur.fr",
-                        "famille": _f["famille"], "url": f"https://ledenicheur.fr/product.php?p={int(_f['id'])}"})
+        SOURCES.append({"site": "LDLC", "lecteur": "ldlc", "base": "https://www.ldlc.com",
+                        "famille": _c["nom"], "mode": "baisse", "url": _c["url"]})
 
 
 # ---------- Analyse RAM ----------
