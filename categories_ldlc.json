@@ -6,7 +6,22 @@
   {"url": "https://www.ldlc.com/jeux-loisirs/accessoires/joypad/c4435/", "nom": "Manettes"},
   {"url": "https://www.ldlc.com/informatique/peripherique-pc/moniteur-pc/c4623/", "nom": "Ecrans PC"},
   {"url": "https://www.ldlc.com/informatique/peripherique-pc/clavier/c4606/", "nom": "Claviers"},
+  {"url": "https://www.ldlc.com/informatique/peripherique-pc/souris/c4613/", "nom": "Souris"},
   {"url": "https://www.ldlc.com/informatique/pieces-informatique/boitier-pc/c4678/", "nom": "Boitiers PC"},
   {"url": "https://www.ldlc.com/informatique/ordinateur-de-bureau/pc-de-marque/c4250/", "nom": "PC de bureau"},
-  {"url": "https://www.ldlc.com/informatique/tablette/tablette/c4271/", "nom": "Tablettes"}
+  {"url": "https://www.ldlc.com/informatique/tablette/tablette/c4271/", "nom": "Tablettes"},
+  {"url": "https://www.ldlc.com/informatique/pieces-informatique/disque-ssd/c4698/", "nom": "SSD"},
+  {"url": "https://www.ldlc.com/informatique/pieces-informatique/disque-dur-interne/c4697/", "nom": "Disques durs"},
+  {"url": "https://www.ldlc.com/informatique/ordinateur-portable/pc-portable/c4265/", "nom": "PC portables"},
+  {"url": "https://www.ldlc.com/informatique/ordinateur-portable/portable-mac/c4266/", "nom": "MacBook"},
+  {"url": "https://www.ldlc.com/telephonie/telephonie-portable/mobile-smartphone/c4416/", "nom": "Smartphones"},
+  {"url": "https://www.ldlc.com/image-son/television/tv-ecran-plat/c4402/", "nom": "TV"},
+  {"url": "https://www.ldlc.com/image-son/son-numerique/casque/c4380/", "nom": "Casques"},
+  {"url": "https://www.ldlc.com/informatique/peripherique-pc/micro-casque/c4605/", "nom": "Micro-casques"},
+  {"url": "https://www.ldlc.com/objets-connectes/maison/enceinte-connectee/c7717/", "nom": "Enceintes"},
+  {"url": "https://www.ldlc.com/objets-connectes/loisirs/montre-connectee/c5962/", "nom": "Montres"},
+  {"url": "https://www.ldlc.com/objets-connectes/maison/robot-et-aspirateur/c7775/", "nom": "Aspirateurs"},
+  {"url": "https://www.ldlc.com/informatique/pieces-informatique/alimentation-pc/c4289/", "nom": "Alimentations PC"},
+  {"url": "https://www.ldlc.com/informatique/pieces-informatique/watercooling/c4715/", "nom": "Watercooling"},
+  {"url": "https://www.ldlc.com/objets-connectes/maison/station-electrique-portable/c9195/", "nom": "Stations electriques"}
 ]

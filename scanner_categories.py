@@ -7,6 +7,8 @@ Independant de PriceBuddy. Une page categorie = des dizaines de produits en 1 re
 - Alerte "CIBLE" par famille : RAM DDR5 >= 32 Go sous PRIX_GO_MAX EUR/Go,
   cartes graphiques et processeurs sous leur prix cible (CIBLES_PRIX).
 - Ignore les ruptures. Pas de doublon (re-alerte si -3 % de plus ou apres 7 jours).
+- Comparaison entre sites : une baisse n'est signalee que si le meme produit n'est pas
+  moins cher sur un autre site ; les prix des autres sites sont indiques dans l'alerte.
 - Alerte si un site ne renvoie plus aucun produit (lecteur casse ou blocage).
 
 Usage :
@@ -376,6 +378,11 @@ def ouvrir_db():
     return con
 
 
+def purger_historique(con):
+    """Ne garde que 90 jours de prix (la reference n'utilise que 30 jours)."""
+    con.execute("DELETE FROM prix WHERE ts < strftime('%s','now') - 90*86400")
+
+
 def reference(con, site, ref):
     lignes = con.execute("""
         SELECT date(ts, 'unixepoch'), AVG(prix) FROM prix
@@ -444,6 +451,8 @@ def texte_alerte(a):
     lignes = [entete, f"**{p['titre'][:200]}**", f"Prix : **{eur(p['prix'])}**"]
     if a.get("ref"):
         lignes.append(f"Reference (prix median recent) : {eur(a['ref'])} (−{(1 - p['prix'] / a['ref']) * 100:.0f} %)")
+    if a.get("ailleurs"):
+        lignes.append("Ailleurs : " + " · ".join(f"{q['site']} {eur(q['prix'])}" for q in a["ailleurs"]))
     if a.get("revente"):
         lignes.append(revente.texte(a["revente"]))
     if "verif" in a:
@@ -465,6 +474,106 @@ def texte_groupe(libelle, groupe):
     return "\n".join(lignes)
 
 
+# ---------- Comparaison entre sites ----------
+
+# Mots sans valeur pour reconnaitre un produit (articles, "garantie 2 ans"...).
+MOTS_VIDES = {"de", "du", "des", "la", "le", "les", "un", "une", "et", "en", "avec", "pour",
+              "sur", "par", "au", "aux", "a", "d", "l", "garantie", "ans", "an"}
+# Variantes qui changent le produit : elles doivent etre identiques sur les deux sites.
+VARIANTES = {"ti", "super", "xt", "xtx", "gre", "x3d", "pro", "max", "plus", "ultra", "lite",
+             "se", "slim", "mini", "air", "digital", "edition", "oled", "lcd", "oc", "bulk",
+             "pack", "reconditionne", "occasion", "reconditionnee", "rgb", "argb", "neo", "wifi",
+             "noir", "noire", "blanc", "blanche", "gris", "grise", "rouge", "bleu", "bleue",
+             "vert", "verte", "jaune", "rose", "argent", "or", "dore", "doree", "violet",
+             "violette", "orange", "minuit", "titane", "naturel", "transparent", "multicolore"}
+
+
+def signature(titre):
+    """Empreinte d'un titre produit : les memes mots, quelle que soit la boutique.
+
+    'G.Skill Ripjaws 32 Go (2 x 16 Go) DDR5 6000 MHz CL36 - Blanc' et
+    'DDR5 G.Skill Ripjaws - 32 Go (2 x 16 Go) 6000 MHz - CAS 36 - Blanc'
+    donnent le meme ensemble de mots."""
+    t = unicodedata.normalize("NFKD", titre.lower())
+    t = "".join(c for c in t if not unicodedata.combining(c))
+    t = re.sub(r"\bgarantie\s+\d+\s*ans?\b", "", t)
+    t = re.sub(r"\b(\d+)\s*x\s*(\d+)\s*(go|gb|to|tb)\b", lambda m: f"{m.group(1)}x{m.group(2)}{m.group(3)[0]}o", t)
+    t = re.sub(r"\b(\d+)\s*(go|gb|to|tb)\b", lambda m: f"{m.group(1)}{m.group(2)[0]}o", t)
+    t = re.sub(r"\b(\d+)\s*(mhz|ghz)\b", lambda m: f"{m.group(1)}{m.group(2)}", t)
+    t = re.sub(r"\b(?:cl|cas)\s*-?\s*(\d+)(?:[-/]\d+){0,3}\b", r"cl\1", t)
+    t = re.sub(r"\bwi[-\s]?fi\s*(7|6e|6|5)\b", r"wifi\1", t)
+    t = re.sub(r"\bwi[-\s]?fi\b", "wifi", t)
+    t = re.sub(r"[^a-z0-9.\-]+", " ", t)
+    mots = set()
+    for mot in t.split():
+        mot = mot.strip(".-")
+        if not mot or mot in MOTS_VIDES or (len(mot) == 1 and mot in "adl"):
+            continue
+        mots.add(mot)
+    return frozenset(mots)
+
+
+def signature_utile(sig):
+    return len(sig) >= 3 and any(c.isdigit() for mot in sig for c in mot)
+
+
+def meme_produit(sa, sb):
+    """Deux signatures designent-elles le meme produit ? Prudent : les chiffres (capacite,
+    modele, frequence, latence) et les variantes (couleur, Wi-Fi, Ti, Pro...) doivent etre
+    identiques, et les mots communs doivent etre tres majoritaires."""
+    if len(sa) < 3 or len(sb) < 3:
+        return False
+    chiffres_a = {m for m in sa if any(c.isdigit() for c in m)}
+    chiffres_b = {m for m in sb if any(c.isdigit() for c in m)}
+    if not chiffres_a or chiffres_a != chiffres_b:
+        return False
+    if (sa & VARIANTES) != (sb & VARIANTES):
+        return False
+    return len(sa & sb) / len(sa | sb) >= 0.75
+
+
+def croiser_sites(alertes, offres):
+    """Compare les baisses detectees aux offres du meme produit vues sur les autres sites.
+
+    - Une baisse est ignoree si un autre site vend le meme produit moins cher.
+    - Deux baisses pour le meme produit sur deux sites : seule la moins chere est gardee.
+    - Sinon, les prix des autres sites sont ajoutes dans a["ailleurs"].
+    offres : liste de couples (site, produit) lus pendant ce passage."""
+    vues = []
+    for site, q in offres:
+        if q["prix"] > 0 and en_stock(q):
+            s = signature(q["titre"])
+            if signature_utile(s):
+                vues.append((site, q, s))
+
+    gardees = [a for a in alertes if a["type"] != "BAISSE"]
+    for a in sorted((a for a in alertes if a["type"] == "BAISSE"), key=lambda a: a["produit"]["prix"]):
+        p = a["produit"]
+        s = signature(p["titre"])
+        if not signature_utile(s):
+            gardees.append(a)
+            continue
+        ailleurs = {}
+        for site, q, sq in vues:
+            if site != a["site"] and meme_produit(s, sq) and (
+                    site not in ailleurs or q["prix"] < ailleurs[site]["prix"]):
+                ailleurs[site] = dict(q, site=site)
+        moins_cher = min(ailleurs.values(), key=lambda q: q["prix"], default=None)
+        if moins_cher and moins_cher["prix"] < p["prix"] - 0.01:
+            print(f"Baisse ignoree, moins cher ailleurs : {p['titre'][:60]} "
+                  f"({eur(p['prix'])} {a['site']}, {eur(moins_cher['prix'])} {moins_cher['site']})")
+            continue
+        if next((b for b in gardees if b["type"] == "BAISSE" and b["site"] != a["site"]
+                 and meme_produit(signature(b["produit"]["titre"]), s)), None):
+            print(f"Baisse deja signalee sur un autre site : {p['titre'][:60]} ({a['site']})")
+            continue
+        if ailleurs:
+            a["ailleurs"] = [{"site": q["site"], "prix": q["prix"], "url": q["url"]}
+                             for q in sorted(ailleurs.values(), key=lambda q: q["prix"])[:3]]
+        gardees.append(a)
+    return gardees
+
+
 # ---------- Programme ----------
 
 def main():
@@ -479,6 +588,7 @@ def main():
     con = ouvrir_db()
     maintenant = time.time()
     alertes, messages = [], []
+    offres_vues = []          # (site, produit) de ce passage, pour comparer les sites
 
     for i, src in enumerate(SOURCES):
         if i:
@@ -492,6 +602,7 @@ def main():
             produits = []
             print(f"{src['site']} : echec de lecture ({type(e).__name__})")
         produits = list({p["ref"]: p for p in produits}.values())
+        offres_vues.extend((src["site"], p) for p in produits)
         fam = src["famille"]
         nb_lus = len(produits)
         ram = [p for p in produits if correspond(fam, p)]
@@ -537,6 +648,9 @@ def main():
                 hist = f" | mediane 90 j : {p['ref_hist']:.0f} EUR" if p.get("ref_hist") else ""
                 print(f"   {p['prix']:>8.2f} EUR  {p['titre'][:70]}  ({p['detail']}{hist})" if p.get("ref_hist") or src["lecteur"] == "ledenicheur"
                       else f"   {p['prix']:>8.2f} EUR  {p['titre'][:80]}")
+    alertes = croiser_sites(alertes, offres_vues)
+    if not args.dry_run:
+        purger_historique(con)
     con.commit()
 
     vus = etat.setdefault("alertes", {})
