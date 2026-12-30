@@ -10,6 +10,8 @@ cp /etc/systemd/system/radar-*.service /etc/systemd/system/radar-*.timer systemd
 
 git add -A
 if git diff --cached --quiet; then
+    # Rien de nouveau localement : on recupere quand meme les mises a jour du depot.
+    git pull -q --rebase origin main
     echo "Rien de nouveau a sauvegarder."
     exit 0
 fi
